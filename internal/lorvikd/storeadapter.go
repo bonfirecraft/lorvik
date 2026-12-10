@@ -7,7 +7,7 @@ import (
 	"github.com/BonfireTrunk/lorvik/internal/store"
 )
 
-// serverStore adapts the Postgres store to server.Store. The store cannot
+// serverStore adapts the database store to server.Store. The store cannot
 // name server.Store, so its WithTx hands callbacks a *store.Store; this
 // wrapper re-wraps that so the callback sees a server.Store.
 type serverStore struct{ *store.Store }

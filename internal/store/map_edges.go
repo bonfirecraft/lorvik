@@ -37,10 +37,11 @@ var linkEdgeKeyset = keyset[linkEdgeRow]{
 // whichever end it is, with both cards in visible when that is not nil.
 func (s *Store) ListProjectLinks(ctx context.Context, projectID domain.ID, visible []domain.ID, limit int, after *query.LinkCursor) ([]query.LinkEdge, int, error) {
 	const op = "list project links"
-	q := newFilter()
+	q := newFilter(s.sqlite != nil)
 	q.add("(fc.project_id = @project_id OR tc.project_id = @project_id)", "project_id", int64(projectID))
 	if visible != nil {
-		q.add("fc.project_id = ANY(@visible::bigint[]) AND tc.project_id = ANY(@visible::bigint[])", "visible", ids(visible))
+		q.in("fc.project_id", "visible", "bigint", ids(visible))
+		q.in("tc.project_id", "visible", "bigint", ids(visible))
 	}
 	var cursor pgx.NamedArgs
 	if after != nil {
@@ -80,11 +81,11 @@ var mentionEdgeKeyset = keyset[mentionEdgeRow]{
 // cards to notes, with the note in visible when that is not nil.
 func (s *Store) ListProjectMentions(ctx context.Context, projectID domain.ID, visible []domain.ID, limit int, after *query.MentionCursor) ([]query.MentionEdge, int, error) {
 	const op = "list project mentions"
-	q := newFilter()
+	q := newFilter(s.sqlite != nil)
 	q.add("c.project_id = @project_id AND r.source_type = @card_type AND r.target_type = @note_type",
 		"project_id", int64(projectID), "card_type", int16(domain.SubjectCard), "note_type", int16(domain.SubjectNote))
 	if visible != nil {
-		q.add("n.project_id = ANY(@visible::bigint[])", "visible", ids(visible))
+		q.in("n.project_id", "visible", "bigint", ids(visible))
 	}
 	var cursor pgx.NamedArgs
 	if after != nil {

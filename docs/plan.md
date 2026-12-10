@@ -23,14 +23,14 @@ Design principles:
 | Frontend | Vue 3, TypeScript, Tailwind CSS v4 | Fixed by owner |
 | Repo and module path | `github.com/BonfireTrunk/lorvik` | Moved from the personal account to the BonfireTrunk org on 2026-11-09; the org release workflow needs the module path in GitHub's case |
 | Agent access | CLI plus SKILL.md only | No MCP. Owner's call |
-| Data | Server plus Postgres, never local-only | Multi-machine is the norm |
+| Data | Shared server with SQLite or PostgreSQL | Multi-machine is the norm |
 | Multi-tenancy | In use from day one: org, project, card. A server holds any number of orgs and any signed-in person may create one | Owner's direction 2026-11-12 (#349, #350) |
 | Auth in v1 | API tokens for agents and CLI, GitHub OAuth for the dashboard | Owner's call |
 | Card model | Parent and child cards allowed; skill teaches agents the discipline | Owner's call. No status roll-up in v1 |
 | Knowledge | Decisions are first-class. Notes at org level (cross-project) and project level. Comments attach to cards. In-repo `docs/` stays the home for code documentation | Owner's call 2026-10-18. Not a wiki |
 | Binaries | `lorvik` (CLI) and `lorvikd` (server with embedded UI) | See 3.1 |
 | License | AGPL-3.0 for server, Apache-2.0 for CLI and skill, the BonfireTrunk Contributor Agreement v1 for all contributions | Licenses decided 2026-10-18; the org's agreement replaced Lorvik's own CLA on 2026-11-09. Lawyer to confirm the agreement text. See 2.1 |
-| Self-host DB | External Postgres (docker compose provided), no SQLite, no embedded Postgres | See 3.5 |
+| Self-host DB | SQLite file by default, PostgreSQL optional (Docker Compose provided) | See 3.5 |
 | Ids and schema | Snowflake bigint ids, smallint enums, no foreign key constraints, keyset paging everywhere, no cached names | Decided 2026-10-19 to 2026-10-21. See 3.3 |
 | Roles | Five hardcoded roles (viewer, member, reviewer, admin, owner) with a permission table in Go; agents capped at reviewer; project-level roles | Decided 2026-10-20. Custom roles deferred |
 | Cursors | Client-held, like Redis SCAN: the server stores no read position | Decided 2026-10-21. See 3.3 |
@@ -47,7 +47,7 @@ Contributor agreement: the [BonfireTrunk Contributor Agreement v1](https://githu
 ### 3.1 Two binaries
 
 - `lorvik`: the CLI. HTTP client only. No database code linked in. Small download for agents, installs via `curl | sh`, Homebrew cask, deb, rpm, or `go install`.
-- `lorvikd`: the server. API, migrations, embedded Vue UI by default, `-tags noui` for the SaaS API image. Self-hosters run one binary plus Postgres.
+- `lorvikd`: the server. API, migrations, embedded Vue UI by default, `-tags noui` for the SaaS API image. Self-hosters can run one binary with a SQLite file.
 
 One binary with a `serve` subcommand was considered. Two keeps the agent-facing CLI free of pgx and the UI, and keeps the SaaS API image free of CLI code.
 
@@ -95,9 +95,11 @@ REST, JSON, versioned at `/api/v1`. Bearer token auth. Code-first OpenAPI 3.1 vi
 
 Resources: orgs, projects, cards, decisions, notes, events, tokens, agents, me. Full list in the spec once huma emits it.
 
-### 3.5 Postgres only
+### 3.5 Server storage
 
-No SQLite, no embedded Postgres. Supporting two engines doubles every query and migration (see logchef and memos in the exemplar research). Self-hosters get a compose file. Postgres 15 or newer; the compose files, CI and local development run Percona Distribution for PostgreSQL 19 (a drop-in build of community Postgres), so that is the tested version.
+The server defaults to a SQLite file in its working directory. SQLite uses a write-ahead log and serializes writes. Event positions advance under the same write lock, so a reader can resume at its last committed position. Full-text search uses FTS5.
+
+A PostgreSQL connection string selects PostgreSQL, including in the supplied Compose deployment. PostgreSQL installations use native full-text search and transaction-based event positions. Search relevance can differ between engines. PostgreSQL 15 or newer is supported. The Compose files and CI use Percona Distribution for PostgreSQL 19.
 
 ### 3.6 Notifications to agents
 
@@ -174,7 +176,7 @@ internal/client/       Go API client used by the CLI
 internal/apitypes/     wire DTOs, JSON tags, no logic
 internal/server/       huma API, middleware, SSE, static UI, shutdown
 internal/domain/       card, decision, note, project, actor, event, refs; pure Go, no I/O
-internal/store/        Postgres: migrations/ (goose SQL), queries/ (sqlc), sqlcgen/
+internal/store/        SQLite and PostgreSQL storage, migrations and queries
 internal/lorvikd/      server commands: serve, migrate, admin bootstrap
 internal/config/ logging/ build/
 web/                   Vue app; embed.go, noui.go, dist/.gitkeep
@@ -241,7 +243,7 @@ Exit: a second person can self-host from the README and log in.
 ## 8. Working method
 
 - Agents build Lorvik. `AGENTS.md` is short and routes to `docs/` and the Go skill. Conventions that can be linted are linted.
-- ADRs in `docs/adr/` for decisions that were argued: binary split, license, Postgres only, huma, parent cards, decisions as a first-class entity, notes instead of a wiki.
+- ADRs in `docs/adr/` for decisions that were argued: binary split, license, server storage, huma, parent cards, decisions as a first-class entity, notes instead of a wiki.
 - Unit tests infra-free by default. Store tests against real Postgres behind an `integration` build tag, run in CI.
 - Every CLI `--json` output and every `--help` text is golden-tested so the agent contract cannot drift silently.
 - Generated code (sqlc, OpenAPI, TS client) committed, regenerated by `task generate`, drift-checked in CI.

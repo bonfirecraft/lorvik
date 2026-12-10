@@ -70,6 +70,9 @@ jobs:
             exit 1
           fi
 
+      - name: Store tests against SQLite
+        run: task test:sqlite -- -v
+
       # The snapshot builds the dashboard from the frozen lockfile, as a release does.
       - name: Dashboard and release build
         run: |

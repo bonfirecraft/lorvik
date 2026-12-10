@@ -151,7 +151,7 @@ func cardKeysetFor(sort query.CardSort, desc bool, cur *query.CardCursor) (keyse
 // (one project or several) is added by the caller.
 func cardFilter(q *filter, f query.CardFilter) {
 	if len(f.Statuses) > 0 {
-		q.add("c.status = ANY(@statuses::smallint[])", "statuses", int16s(f.Statuses))
+		q.in("c.status", "statuses", "smallint", int16s(f.Statuses))
 	}
 	if f.Kind != 0 {
 		q.add("c.kind = @kind", "kind", int16(f.Kind))
@@ -184,7 +184,7 @@ func cardFilter(q *filter, f query.CardFilter) {
 			"relayed_kind", int16(domain.KindQuestion), "relayed_status", int16(domain.StatusDone))
 	}
 	if len(f.Priorities) > 0 {
-		q.add("c.priority = ANY(@priorities::smallint[])", "priorities", int16s(f.Priorities))
+		q.in("c.priority", "priorities", "smallint", int16s(f.Priorities))
 	}
 	const claimed = "EXISTS (SELECT 1 FROM claims ac WHERE ac.card_id = c.id%s)"
 	switch {
@@ -208,7 +208,7 @@ const (
 // relevance when the filter carries a query, plus how many rows follow.
 func (s *Store) ListCards(ctx context.Context, projectID domain.ID, f query.CardFilter) ([]domain.Card, int, error) {
 	const op = "list cards"
-	q := newFilter()
+	q := newFilter(s.sqlite != nil)
 	q.add("c.project_id = @project_id", "project_id", int64(projectID))
 	ks, cursor := cardKeysetFor(f.Sort, f.Desc, f.Cursor)
 	return s.listCardRows(ctx, op, q, f, ks, cursor)
@@ -219,6 +219,22 @@ func (s *Store) ListCards(ctx context.Context, projectID domain.ID, f query.Card
 func (s *Store) listCardRows(ctx context.Context, op string, q *filter, f query.CardFilter, ks keyset[sqlcgen.Card], cursor pgx.NamedArgs) ([]domain.Card, int, error) {
 	cardFilter(q, f)
 	if query := query.SearchText(f.Query); query != "" {
+		if s.sqlite != nil {
+			match := sqliteFTSQuery(query)
+			if match == "" {
+				return []domain.Card{}, 0, nil
+			}
+			q.add("cards_fts MATCH @query", "query", match)
+			var after pgx.NamedArgs
+			if f.Cursor != nil {
+				after = pgx.NamedArgs{"c_rank": f.Cursor.Rank, "c_number": f.Cursor.Number, "c_id": int64(f.Cursor.ID)}
+			}
+			rows, remaining, err := listRanked[sqlcgen.Card](ctx, s.db, q, "c.*", "cards c JOIN cards_fts ON cards_fts.rowid = c.id", sqliteCardRankOrder, sqliteCardRankAfter, after, f.Page.Limit)
+			if err != nil {
+				return nil, 0, wrap(op, err)
+			}
+			return mapRows(rows, cardFromRow), remaining, nil
+		}
 		q.add(cardMatch, "query", query)
 		var after pgx.NamedArgs
 		if f.Cursor != nil {
@@ -255,8 +271,8 @@ func (s *Store) ListCardsIn(ctx context.Context, projectIDs []domain.ID, f query
 	if len(projectIDs) == 0 {
 		return []domain.Card{}, 0, nil
 	}
-	q := newFilter()
-	q.add("c.project_id = ANY(@project_ids::bigint[])", "project_ids", ids(projectIDs))
+	q := newFilter(s.sqlite != nil)
+	q.in("c.project_id", "project_ids", "bigint", ids(projectIDs))
 	var cursor pgx.NamedArgs
 	if f.Cursor != nil {
 		cursor = pgx.NamedArgs{"c_id": int64(f.Cursor.ID)}
@@ -280,7 +296,7 @@ var unfoldedKeyset = keyset[sqlcgen.Card]{
 // out: the answer stays on the card.
 func (s *Store) ListUnfolded(ctx context.Context, projectID domain.ID, page query.Page, cur *query.UnfoldedCursor) ([]domain.Card, int, error) {
 	const op = "list unfolded cards"
-	q := newFilter()
+	q := newFilter(s.sqlite != nil)
 	q.add("c.project_id = @project_id AND c.status = @done AND c.parent_id IS NULL AND c.folded_at IS NULL AND (c.kind <> @question OR c.answered_at IS NULL)",
 		"project_id", int64(projectID), "done", int16(domain.StatusDone), "question", int16(domain.KindQuestion))
 	var cursor pgx.NamedArgs

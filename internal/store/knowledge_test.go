@@ -5,6 +5,7 @@ package store
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -173,6 +174,40 @@ func TestSearchRanksAcrossEntities(t *testing.T) {
 	one, _, err := e.st.Search(ctx, e.org.ID, nil, "expire yearly", 10, nil)
 	if err != nil || len(one) != 1 || one[0].ID != c.ID || one[0].Number != c.Number {
 		t.Errorf("body hit = %+v, %v", one, err)
+	}
+}
+
+func TestSQLiteSearchNegativeOnlyQueryUsesItsAnchor(t *testing.T) {
+	if !sqliteTest {
+		t.Skip("SQLite-specific FTS anchor")
+	}
+	e := newEnv(t)
+	ctx := t.Context()
+	retired := e.card(t, func(c *domain.Card) { c.Title = "retired integration for a legacy system" })
+	active := e.card(t, func(c *domain.Card) { c.Title = "active integration for a legacy signing system" })
+	for text, want := range map[string][]domain.ID{
+		"-retired":                     {active.ID},
+		"retired OR -retired":          {retired.ID, active.ID},
+		"-retired OR retired":          {retired.ID, active.ID},
+		`integration -"legacy system"`: {active.ID},
+		"lorvikall":                    {},
+	} {
+		hits, _, err := e.st.Search(ctx, e.org.ID, nil, text, 10, nil)
+		if err != nil {
+			t.Fatalf("Search(%q): %v", text, err)
+		}
+		var got []domain.ID
+		for _, hit := range hits {
+			got = append(got, hit.ID)
+			if strings.Contains(hit.Snippet, "lorvikall") {
+				t.Errorf("Search(%q) exposed the index anchor in %q", text, hit.Snippet)
+			}
+		}
+		slices.Sort(got)
+		slices.Sort(want)
+		if !slices.Equal(got, want) {
+			t.Errorf("Search(%q) = %v, want %v", text, got, want)
+		}
 	}
 }
 

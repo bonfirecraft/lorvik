@@ -79,6 +79,13 @@ tasks:
     cmds:
       - go test -race -count=1 -tags integration {{.CLI_ARGS}} ./internal/store/... ./internal/lorvikd/...
 
+  test:sqlite:
+    desc: Run SQLite persistence integration tests against a temporary file database
+    env:
+      LORVIK_TEST_SQLITE: "1"
+    cmds:
+      - go test -race -count=1 -tags 'integration sqlite' {{.CLI_ARGS}} ./internal/store/...
+
   lint:
     desc: gofmt, go vet, golangci-lint
     cmds:

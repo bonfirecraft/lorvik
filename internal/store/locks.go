@@ -92,7 +92,7 @@ func (s *Store) ListLocks(ctx context.Context, orgID domain.ID) ([]domain.Lock, 
 // capped.
 func (s *Store) ListLiveLocks(ctx context.Context, orgID domain.ID, now time.Time, pg query.Page, after string) ([]domain.Lock, int, error) {
 	const op = "list live locks"
-	q := newFilter()
+	q := newFilter(s.sqlite != nil)
 	q.add("org_id = @org_id AND expires_at > @now", "org_id", int64(orgID), "now", now)
 	var cursor pgx.NamedArgs
 	if after != "" {

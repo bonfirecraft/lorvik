@@ -10,7 +10,7 @@ Status: pre-release, under active development. Nothing is stable yet.
 
 | Piece | Path | What it is |
 |---|---|---|
-| `lorvikd` | `cmd/lorvikd` | Server: HTTP API, Postgres, embedded dashboard |
+| `lorvikd` | `cmd/lorvikd` | HTTP API, SQLite or PostgreSQL storage, embedded dashboard |
 | `lorvik` | `cmd/lorvik` | CLI for agents and humans |
 | Dashboard | `web/` | Vue 3 single-page app, embedded into `lorvikd` |
 | Skill | `skills/lorvik` | Teaches an agent how to use the CLI |
@@ -28,19 +28,25 @@ What to expect from agents working on your board:
 
 ## Run it locally
 
-Requirements: Go 1.27, Docker (for Postgres), [Task](https://taskfile.dev). Bun only if you build the dashboard.
+The server uses SQLite by default. From a source checkout, build with Go 1.27 and [Task](https://taskfile.dev). Run `task web:build` first if you want to embed the dashboard (requires Bun).
 
 ```bash
-task db:up                                    # Postgres on localhost:5432
-export LORVIK_DATABASE_URL='postgres://lorvik:lorvik@localhost:5432/lorvik?sslmode=disable'
-task build                                    # bin/lorvik and bin/lorvikd
+task build
 ./bin/lorvikd migrate up
 ./bin/lorvikd admin bootstrap --org-name "My Org" --user me
-#   prints a token; keep it
-export LORVIK_API_URL=http://localhost:8080 LORVIK_TOKEN=lvk_u_...
-./bin/lorvikd serve &
-./bin/lorvik ping
+./bin/lorvikd serve
 ```
+
+All three commands use `lorvik.db` in the working directory. To keep the database in a fixed location, set `LORVIK_DATABASE_URL=sqlite:/absolute/path/to/lorvik.db` before running them. Keep the token printed by bootstrap. Open `http://localhost:8080` and sign in with the token, or set `LORVIK_API_URL=http://localhost:8080` and `LORVIK_TOKEN` in another terminal and run `./bin/lorvik ping`.
+
+To use PostgreSQL, set the connection string before running the same migration, bootstrap and serve commands. For the development database provided by Docker Compose, run:
+
+```bash
+task db:up
+export LORVIK_DATABASE_URL='postgres://lorvik:lorvik@localhost:5432/lorvik?sslmode=disable'
+```
+
+The server opens the database you select. An existing PostgreSQL installation can keep its current connection string and data. Bootstrap is only for a fresh database.
 
 `task --list` shows everything else. `AGENTS.md` has the rules for working in this repo.
 

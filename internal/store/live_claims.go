@@ -42,10 +42,10 @@ var liveClaimKeyset = keyset[liveClaimRow]{
 // now, with the card each holds, limited to projects when that is not nil.
 func (s *Store) ListLiveClaims(ctx context.Context, orgID domain.ID, projects []domain.ID, now time.Time, limit int, after *query.LiveClaimCursor) ([]query.LiveClaim, int, error) {
 	const op = "list live claims"
-	q := newFilter()
+	q := newFilter(s.sqlite != nil)
 	q.add("cl.org_id = @org_id AND cl.expires_at > @now", "org_id", int64(orgID), "now", now)
 	if projects != nil {
-		q.add("cl.project_id = ANY(@projects::bigint[])", "projects", ids(projects))
+		q.in("cl.project_id", "projects", "bigint", ids(projects))
 	}
 	var cursor pgx.NamedArgs
 	if after != nil {

@@ -1,12 +1,15 @@
-// Package store implements, on Postgres with pgx and sqlc, the persistence interfaces that internal/server declares.
+// Package store implements the persistence interfaces that internal/server
+// declares for PostgreSQL and SQLite.
 package store
 
 import (
 	"context"
+	"database/sql"
 	"embed"
 	"errors"
 	"fmt"
 	"io/fs"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -21,21 +24,24 @@ import (
 	"github.com/BonfireTrunk/lorvik/internal/store/sqlcgen"
 )
 
-//go:embed migrations/*.sql
+//go:embed migrations/*.sql sqlite_migrations/*.sql
 var migrationsFS embed.FS
 
-// Store is the Postgres implementation of the server's store interfaces. The root Store owns a
-// connection pool; the Store handed to a WithTx callback shares one
-// transaction and does not own the pool.
+// Store is the database implementation of the server's store interfaces. The
+// root Store owns a connection pool. A Store handed to a WithTx callback
+// shares its transaction and does not own the pool.
 type Store struct {
 	pool *pgxpool.Pool
-	db   sqlcgen.DBTX
-	q    *sqlcgen.Queries
+	// sqlite owns the SQLite connection pool when this Store was opened with
+	// a sqlite: URL. It is nil for PostgreSQL stores.
+	sqlite *sql.DB
+	db     sqlcgen.DBTX
+	q      *sqlcgen.Queries
 	// inTx is true for the Store handed to a WithTx callback.
 	inTx bool
 }
 
-// Open connects to Postgres and verifies the connection.
+// Open connects to the selected database and verifies the connection.
 func Open(ctx context.Context, databaseURL string) (*Store, error) {
 	return OpenWith(ctx, databaseURL, nil)
 }
@@ -44,6 +50,9 @@ func Open(ctx context.Context, databaseURL string) (*Store, error) {
 // tests use to name their connections and size their pool whatever the
 // connection string says.
 func OpenWith(ctx context.Context, databaseURL string, adjust func(*pgxpool.Config)) (*Store, error) {
+	if strings.HasPrefix(databaseURL, "sqlite:") {
+		return openSQLite(ctx, databaseURL)
+	}
 	cfg, err := pgxpool.ParseConfig(databaseURL)
 	if err != nil {
 		return nil, fmt.Errorf("parse database url: %w", err)
@@ -80,6 +89,10 @@ func OpenWith(ctx context.Context, databaseURL string, adjust func(*pgxpool.Conf
 // Close releases the pool. It is a no-op on a transaction-scoped Store.
 func (s *Store) Close() {
 	if !s.inTx {
+		if s.sqlite != nil {
+			_ = s.sqlite.Close()
+			return
+		}
 		s.pool.Close()
 	}
 }
@@ -153,6 +166,9 @@ func retryable(err error) bool {
 }
 
 func (s *Store) runTx(ctx context.Context, fn func(tx *Store) error) error {
+	if s.sqlite != nil {
+		return s.runSQLiteTx(ctx, fn)
+	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("begin tx: %w", err)
@@ -179,6 +195,9 @@ func (s *Store) runTx(ctx context.Context, fn func(tx *Store) error) error {
 func (s *Store) WithSnapshot(ctx context.Context, fn func(tx *Store) error) error {
 	if s.inTx {
 		return fn(s)
+	}
+	if s.sqlite != nil {
+		return s.runSQLiteSnapshot(ctx, fn)
 	}
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {
@@ -208,9 +227,22 @@ func (s *Store) provider() (*goose.Provider, func(), error) {
 	if s.inTx {
 		return nil, nil, errors.New("migrations cannot run inside a transaction")
 	}
-	fsys, err := fs.Sub(migrationsFS, "migrations")
+	migrationsDir := "migrations"
+	if s.sqlite != nil {
+		migrationsDir = "sqlite_migrations"
+	}
+	fsys, err := fs.Sub(migrationsFS, migrationsDir)
 	if err != nil {
-		return nil, nil, fmt.Errorf("open embedded migrations: %w", err)
+		return nil, nil, fmt.Errorf("open embedded %s: %w", migrationsDir, err)
+	}
+	if s.sqlite != nil {
+		p, err := goose.NewProvider(goose.DialectSQLite3, s.sqlite, fsys)
+		if err != nil {
+			return nil, nil, fmt.Errorf("create migration provider: %w", err)
+		}
+		// Provider.Close closes the *sql.DB it was given. That is the live
+		// Store connection pool, so its lifetime remains with Store.Close.
+		return p, func() {}, nil
 	}
 	locker, err := lock.NewPostgresSessionLocker()
 	if err != nil {

@@ -22,9 +22,10 @@ const (
 type filter struct {
 	clauses []string
 	args    pgx.NamedArgs
+	sqlite  bool
 }
 
-func newFilter() *filter { return &filter{args: pgx.NamedArgs{}} }
+func newFilter(sqlite bool) *filter { return &filter{args: pgx.NamedArgs{}, sqlite: sqlite} }
 
 // add appends a clause. Arguments are given as name, value pairs.
 func (f *filter) add(clause string, nameValue ...any) {
@@ -32,6 +33,18 @@ func (f *filter) add(clause string, nameValue ...any) {
 	for i := 0; i+1 < len(nameValue); i += 2 {
 		f.args[nameValue[i].(string)] = nameValue[i+1]
 	}
+}
+
+// in adds an array membership predicate. PostgreSQL accepts the slice
+// directly. SQLite receives the same values encoded as JSON and expands them
+// with its json_each table-valued function. Callers only use this for a
+// non-empty filter slice, so neither form has to define an empty-list rule.
+func (f *filter) in(column, name, postgresType string, values any) {
+	clause := column + " = ANY(@" + name + "::" + postgresType + "[])"
+	if f.sqlite {
+		clause = column + " IN (SELECT value FROM json_each(@" + name + "))"
+	}
+	f.add(clause, name, values)
 }
 
 func (f *filter) where() string {

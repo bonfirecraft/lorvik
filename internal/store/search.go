@@ -111,6 +111,9 @@ func (s *Store) Search(ctx context.Context, orgID domain.ID, projectIDs []domain
 	if text = query.SearchText(text); text == "" {
 		return []query.SearchHit{}, 0, nil
 	}
+	if s.sqlite != nil {
+		return s.sqliteSearch(ctx, orgID, projectIDs, text, limit, after)
+	}
 	if limit <= 0 {
 		limit = defaultSearchLimit
 	}
@@ -160,6 +163,9 @@ func hitStatus(r searchRow) string {
 // SearchRank is the relevance of one card or note for a full-text query, the
 // value a ranked list orders by.
 func (s *Store) SearchRank(ctx context.Context, subject domain.SubjectType, id domain.ID, text string) (float64, error) {
+	if s.sqlite != nil {
+		return s.sqliteSearchRank(ctx, subject, id, text)
+	}
 	sql := "SELECT " + cardRankValue + " FROM cards c WHERE c.id = @id"
 	if subject == domain.SubjectNote {
 		sql = "SELECT " + noteRankValue + " FROM notes n WHERE n.id = @id"

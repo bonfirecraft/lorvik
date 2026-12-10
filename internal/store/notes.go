@@ -65,13 +65,13 @@ const (
 // ListNotes returns one page of notes, most recently updated first.
 func (s *Store) ListNotes(ctx context.Context, orgID domain.ID, f query.NoteFilter) ([]domain.Note, int, error) {
 	const op = "list notes"
-	q := newFilter()
+	q := newFilter(s.sqlite != nil)
 	q.add("n.org_id = @org_id", "org_id", int64(orgID))
 	if f.ProjectID != nil {
 		q.add("n.project_id = @project_id", "project_id", int64(*f.ProjectID))
 	}
 	if f.ProjectIDs != nil {
-		q.add("n.project_id = ANY(@project_ids::bigint[])", "project_ids", ids(f.ProjectIDs))
+		q.in("n.project_id", "project_ids", "bigint", ids(f.ProjectIDs))
 	}
 	if !f.Archived {
 		q.add("n.status > 0")
@@ -82,6 +82,22 @@ func (s *Store) ListNotes(ctx context.Context, orgID domain.ID, f query.NoteFilt
 	q.addRange("n.created_at", "created", f.Created)
 	q.addRange("n.updated_at", "updated", f.Updated)
 	if query := query.SearchText(f.Query); query != "" {
+		if s.sqlite != nil {
+			match := sqliteFTSQuery(query)
+			if match == "" {
+				return []domain.Note{}, 0, nil
+			}
+			q.add("notes_fts MATCH @query", "query", match)
+			var after pgx.NamedArgs
+			if f.Cursor != nil {
+				after = pgx.NamedArgs{"c_rank": f.Cursor.Rank, "c_id": int64(f.Cursor.ID)}
+			}
+			rows, remaining, err := listRanked[sqlcgen.Note](ctx, s.db, q, "n.*", "notes n JOIN notes_fts ON notes_fts.rowid = n.id", sqliteNoteRankOrder, sqliteNoteRankAfter, after, f.Page.Limit)
+			if err != nil {
+				return nil, 0, wrap(op, err)
+			}
+			return mapRows(rows, noteFromRow), remaining, nil
+		}
 		q.add(noteMatch, "query", query)
 		var after pgx.NamedArgs
 		if f.Cursor != nil {

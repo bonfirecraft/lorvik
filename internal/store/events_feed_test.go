@@ -18,6 +18,11 @@ import (
 // visibility, so every read polls until it settles.
 func TestFeedNeverSkipsAnEventThatCommitsLater(t *testing.T) {
 	e := newEnv(t)
+	if e.st.sqlite != nil {
+		// SQLite admits one writer at a time, so it cannot expose the
+		// out-of-order commit sequence this PostgreSQL-specific test creates.
+		t.Skip("requires PostgreSQL transactions to commit out of xid order")
+	}
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
 	subj := domain.Subject{Type: domain.SubjectCard, ID: gen.New(), Number: 1}

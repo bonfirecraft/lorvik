@@ -16,13 +16,10 @@ import (
 	"github.com/BonfireTrunk/lorvik/internal/store"
 )
 
-// openStore loads configuration and connects to Postgres.
+// openStore loads configuration and opens the configured database.
 func openStore(cmd *cobra.Command) (*store.Store, error) {
 	cfg, err := config.Load(cmd.Context())
 	if err != nil {
-		return nil, err
-	}
-	if err := cfg.RequireDatabase(); err != nil {
 		return nil, err
 	}
 	st, err := store.Open(cmd.Context(), cfg.DatabaseURL)

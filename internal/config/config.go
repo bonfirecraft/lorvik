@@ -20,7 +20,7 @@ import (
 type Server struct {
 	// HTTPAddr is the listen address, for example ":8080".
 	HTTPAddr string `env:"HTTP_ADDR, default=:8080"`
-	// DatabaseURL is a pgx connection string. Required by serve and migrate.
+	// DatabaseURL selects a local SQLite file or a PostgreSQL connection.
 	DatabaseURL string `env:"DATABASE_URL"`
 	// LogLevel is one of debug, info, warn, error.
 	LogLevel string `env:"LOG_LEVEL, default=info"`
@@ -110,6 +110,9 @@ func load(ctx context.Context, l envconfig.Lookuper) (Server, error) {
 	if err != nil {
 		return Server{}, fmt.Errorf("read environment: %w", err)
 	}
+	if cfg.DatabaseURL == "" {
+		cfg.DatabaseURL = "sqlite:lorvik.db"
+	}
 	if err := cfg.validate(); err != nil {
 		return Server{}, err
 	}
@@ -135,13 +138,4 @@ func (c Server) validate() error {
 		errs = append(errs, err)
 	}
 	return errors.Join(errs...)
-}
-
-// RequireDatabase returns an error naming the variable when no database URL
-// is configured. Commands that need Postgres call it; `version` does not.
-func (c Server) RequireDatabase() error {
-	if c.DatabaseURL == "" {
-		return fmt.Errorf("%sDATABASE_URL is required", Prefix)
-	}
-	return nil
 }

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"strconv"
+	"time"
 
 	"github.com/BonfireTrunk/lorvik/internal/domain"
 	"github.com/BonfireTrunk/lorvik/internal/query"
@@ -15,8 +16,8 @@ import (
 // notifyChannel is the LISTEN/NOTIFY channel; the payload is the org id.
 const notifyChannel = "lorvik_events"
 
-// AppendEvent stores e and queues a notification for the org, which
-// Postgres delivers when the surrounding transaction commits.
+// AppendEvent stores e. PostgreSQL queues a notification on commit and
+// SQLite listeners read newly committed positions.
 func (s *Store) AppendEvent(ctx context.Context, e domain.Event) error {
 	const op = "append event"
 	var payload []byte
@@ -31,6 +32,9 @@ func (s *Store) AppendEvent(ctx context.Context, e domain.Event) error {
 	})
 	if err != nil {
 		return wrap(op, err)
+	}
+	if s.sqlite != nil {
+		return nil
 	}
 	return wrap(op+": notify", s.q.NotifyOrg(ctx, strconv.FormatInt(int64(e.OrgID), 10)))
 }
@@ -262,6 +266,9 @@ func (s *Store) Listen(ctx context.Context, fn func(orgID domain.ID)) error {
 	if s.inTx {
 		return errors.New("listen: not inside a transaction")
 	}
+	if s.sqlite != nil {
+		return s.listenSQLite(ctx, fn)
+	}
 	pc, err := s.pool.Acquire(ctx)
 	if err != nil {
 		return fmt.Errorf("listen: acquire connection: %w", err)
@@ -287,5 +294,53 @@ func (s *Store) Listen(ctx context.Context, fn func(orgID domain.ID)) error {
 			continue
 		}
 		fn(domain.ID(id))
+	}
+}
+
+// SQLite writers assign increasing event positions under the write lock.
+// Polling the committed suffix wakes streams for writes from other processes.
+func (s *Store) listenSQLite(ctx context.Context, wake func(domain.ID)) error {
+	var cursor int64
+	if err := s.sqlite.QueryRowContext(ctx, "SELECT coalesce(max(xid), 0) FROM events").Scan(&cursor); err != nil {
+		if ctx.Err() != nil {
+			return nil
+		}
+		return fmt.Errorf("listen: read initial event position: %w", err)
+	}
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-ticker.C:
+		}
+		rows, err := s.sqlite.QueryContext(ctx, "SELECT org_id, max(xid) FROM events WHERE xid > ? GROUP BY org_id", cursor)
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil
+			}
+			return fmt.Errorf("listen: read new events: %w", err)
+		}
+		var orgs []domain.ID
+		for rows.Next() {
+			var org domain.ID
+			var position int64
+			if err := rows.Scan(&org, &position); err != nil {
+				_ = rows.Close()
+				return fmt.Errorf("listen: scan event position: %w", err)
+			}
+			orgs = append(orgs, org)
+			cursor = max(cursor, position)
+		}
+		if err := rows.Err(); err != nil {
+			if ctx.Err() != nil {
+				return nil
+			}
+			return fmt.Errorf("listen: iterate events: %w", err)
+		}
+		for _, org := range orgs {
+			wake(org)
+		}
 	}
 }

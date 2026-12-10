@@ -4,6 +4,7 @@ Every release has one section here, titled `## [X.Y.Z] - YYYY-MM-DD`. The releas
 
 ## [Unreleased]
 
+- Local servers default to a SQLite file. Set `LORVIK_DATABASE_URL` to a PostgreSQL connection string to use PostgreSQL.
 - First public release: the `lorvikd` server with its embedded dashboard, the `lorvik` CLI, and the agent skill.
 
 ## [0.1.0-rc.1] - 2026-12-06
