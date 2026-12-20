@@ -6,6 +6,11 @@ Every release has one section here, titled `## [X.Y.Z] - YYYY-MM-DD`. The releas
 
 - First public release: the `lorvikd` server with its embedded dashboard, the `lorvik` CLI, and the agent skill.
 
+## [0.1.0-rc.2] - 2026-12-20
+
+- Updated Go module path, container image (`ghcr.io/bonfirecraft/lorvikd`), and repository references to `bonfirecraft`.
+- Pinned shared GitHub Actions workflows to `bonfirecraft/.github@v2.0.0`.
+
 ## [0.1.0-rc.1] - 2026-12-06
 
 - Trial prerelease of the first release: the `lorvikd` server with its embedded dashboard, the `lorvik` CLI, and the agent skill.
