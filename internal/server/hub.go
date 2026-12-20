@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/BonfireTrunk/lorvik/internal/domain"
+	"github.com/bonfirecraft/lorvik/internal/domain"
 )
 
 // hub fans "something changed in org X" signals out to event streams. Local

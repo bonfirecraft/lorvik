@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/BonfireTrunk/lorvik/internal/apitypes"
-	"github.com/BonfireTrunk/lorvik/internal/cli/cmdutil"
+	"github.com/bonfirecraft/lorvik/internal/apitypes"
+	"github.com/bonfirecraft/lorvik/internal/cli/cmdutil"
 )
 
 func env(m map[string]string) func(string) string {

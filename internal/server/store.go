@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/BonfireTrunk/lorvik/internal/domain"
-	"github.com/BonfireTrunk/lorvik/internal/query"
+	"github.com/bonfirecraft/lorvik/internal/domain"
+	"github.com/bonfirecraft/lorvik/internal/query"
 )
 
 // Store is everything the server needs from persistence. It is declared here,

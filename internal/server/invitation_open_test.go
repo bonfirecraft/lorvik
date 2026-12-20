@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/BonfireTrunk/lorvik/internal/apitypes"
-	"github.com/BonfireTrunk/lorvik/internal/domain"
+	"github.com/bonfirecraft/lorvik/internal/apitypes"
+	"github.com/bonfirecraft/lorvik/internal/domain"
 )
 
 // invitedEnv has the admin invite "friend" as a reviewer into the test org.

@@ -6,9 +6,9 @@ import (
 	"net/url"
 	"os"
 
-	"github.com/BonfireTrunk/lorvik/internal/apitypes"
-	"github.com/BonfireTrunk/lorvik/internal/cli/cmdutil"
-	"github.com/BonfireTrunk/lorvik/internal/client"
+	"github.com/bonfirecraft/lorvik/internal/apitypes"
+	"github.com/bonfirecraft/lorvik/internal/cli/cmdutil"
+	"github.com/bonfirecraft/lorvik/internal/client"
 )
 
 // maxPageFileBytes only guards memory. The 1 MiB page limit is the server's

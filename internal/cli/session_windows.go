@@ -8,7 +8,7 @@ import (
 	"syscall"
 	"unsafe"
 
-	"github.com/BonfireTrunk/lorvik/internal/cli/cmdutil"
+	"github.com/bonfirecraft/lorvik/internal/cli/cmdutil"
 )
 
 const processQueryLimitedInformation = 0x1000

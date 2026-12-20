@@ -9,7 +9,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
-	"github.com/BonfireTrunk/lorvik/internal/cli/cmdutil"
+	"github.com/bonfirecraft/lorvik/internal/cli/cmdutil"
 )
 
 // parseWhen reads a point in time given on the command line: a relative

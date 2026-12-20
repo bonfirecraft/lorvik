@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/BonfireTrunk/lorvik/internal/apitypes"
+	"github.com/bonfirecraft/lorvik/internal/apitypes"
 )
 
 func cardPath(slug string, n int64, rest string) string {

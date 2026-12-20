@@ -55,7 +55,7 @@ Report failures with their output. Do not claim success for steps you skipped.
 
 ## Branches and pull requests
 
-`prime` is the main branch. Every change goes on a feature branch off `prime` and reaches it through a pull request, squash-merged, so the PR title becomes the commit title on `prime`. Contributors follow the BonfireTrunk org's `CONTRIBUTING.md` and tick the contributor agreement box (see `LICENSING.md`).
+`prime` is the main branch. Every change goes on a feature branch off `prime` and reaches it through a pull request, squash-merged, so the PR title becomes the commit title on `prime`. Contributors follow the bonfirecraft org's `CONTRIBUTING.md` and tick the contributor agreement box (see `LICENSING.md`).
 
 ## Licensing of new files
 

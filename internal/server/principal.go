@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/BonfireTrunk/lorvik/internal/domain"
-	"github.com/BonfireTrunk/lorvik/internal/query"
+	"github.com/bonfirecraft/lorvik/internal/domain"
+	"github.com/bonfirecraft/lorvik/internal/query"
 )
 
 // Principal is the authenticated caller, attached to the request context by

@@ -6,7 +6,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/BonfireTrunk/lorvik/internal/apitypes"
+	"github.com/bonfirecraft/lorvik/internal/apitypes"
 )
 
 // loginIDKey names the config key that says whose sign-in the saved token

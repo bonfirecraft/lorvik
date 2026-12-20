@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   build:
-    uses: BonfireTrunk/.github/.github/workflows/go-build.yml@96e2b0a666088c279b155515bad74cb5a1d84544
+    uses: bonfirecraft/.github/.github/workflows/go-build.yml@v2.0.0
 
   # Lorvik's own gate on top of the shared build: the same steps as the
   # verify task in AGENTS.md, plus a snapshot of the release build.

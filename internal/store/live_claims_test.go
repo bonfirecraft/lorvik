@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/BonfireTrunk/lorvik/internal/domain"
-	"github.com/BonfireTrunk/lorvik/internal/query"
+	"github.com/bonfirecraft/lorvik/internal/domain"
+	"github.com/bonfirecraft/lorvik/internal/query"
 )
 
 func (e *env) claimFor(t *testing.T, c domain.Card, actor domain.ActorRef, session string, created, expires time.Time) {

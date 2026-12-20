@@ -15,7 +15,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/BonfireTrunk/lorvik/internal/apitypes"
+	"github.com/bonfirecraft/lorvik/internal/apitypes"
 )
 
 func newTestClient(t *testing.T, h http.HandlerFunc, token string) *Client {

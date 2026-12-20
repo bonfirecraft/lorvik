@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/BonfireTrunk/lorvik/internal/apitypes"
+	"github.com/bonfirecraft/lorvik/internal/apitypes"
 )
 
 // filled returns a T with every exported field set to a non-zero value, so a

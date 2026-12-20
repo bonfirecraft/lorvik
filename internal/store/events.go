@@ -7,9 +7,9 @@ import (
 	"math"
 	"strconv"
 
-	"github.com/BonfireTrunk/lorvik/internal/domain"
-	"github.com/BonfireTrunk/lorvik/internal/query"
-	"github.com/BonfireTrunk/lorvik/internal/store/sqlcgen"
+	"github.com/bonfirecraft/lorvik/internal/domain"
+	"github.com/bonfirecraft/lorvik/internal/query"
+	"github.com/bonfirecraft/lorvik/internal/store/sqlcgen"
 )
 
 // notifyChannel is the LISTEN/NOTIFY channel; the payload is the org id.

@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/BonfireTrunk/lorvik/internal/apitypes"
-	"github.com/BonfireTrunk/lorvik/internal/domain"
+	"github.com/bonfirecraft/lorvik/internal/apitypes"
+	"github.com/bonfirecraft/lorvik/internal/domain"
 )
 
 // Every agent token lives at most an hour, whoever mints it and however it

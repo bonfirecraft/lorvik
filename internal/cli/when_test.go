@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/BonfireTrunk/lorvik/internal/cli/cmdutil"
+	"github.com/bonfirecraft/lorvik/internal/cli/cmdutil"
 )
 
 func TestParseWhen(t *testing.T) {

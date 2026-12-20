@@ -17,7 +17,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/BonfireTrunk/lorvik/internal/domain"
+	"github.com/bonfirecraft/lorvik/internal/domain"
 )
 
 // roundTrip is one side of a fake GitHub: what a try's HTTP client gets back.

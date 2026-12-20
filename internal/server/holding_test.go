@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/BonfireTrunk/lorvik/internal/apitypes"
+	"github.com/bonfirecraft/lorvik/internal/apitypes"
 )
 
 // heldOf decodes X-Lorvik-Holding; ok is false when the response has none.

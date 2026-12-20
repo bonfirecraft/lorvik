@@ -7,8 +7,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/BonfireTrunk/lorvik/internal/cli/cmdutil"
-	"github.com/BonfireTrunk/lorvik/internal/client"
+	"github.com/bonfirecraft/lorvik/internal/cli/cmdutil"
+	"github.com/bonfirecraft/lorvik/internal/client"
 )
 
 func newNext(a *app) *cobra.Command {

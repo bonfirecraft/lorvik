@@ -18,7 +18,7 @@ ARG VERSION=dev
 ARG COMMIT=none
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 go build -trimpath \
-      -ldflags "-s -w -X github.com/BonfireTrunk/lorvik/internal/build.Version=${VERSION} -X github.com/BonfireTrunk/lorvik/internal/build.Commit=${COMMIT}" \
+      -ldflags "-s -w -X github.com/bonfirecraft/lorvik/internal/build.Version=${VERSION} -X github.com/bonfirecraft/lorvik/internal/build.Commit=${COMMIT}" \
       -o /out/lorvikd ./cmd/lorvikd
 
 FROM scratch AS released
@@ -28,7 +28,7 @@ COPY linux_${TARGETARCH}/lorvikd /out/lorvikd
 FROM ${BINARY} AS binary
 
 FROM gcr.io/distroless/static-debian13:nonroot
-LABEL org.opencontainers.image.source="https://github.com/BonfireTrunk/lorvik" \
+LABEL org.opencontainers.image.source="https://github.com/bonfirecraft/lorvik" \
       org.opencontainers.image.licenses="AGPL-3.0-only"
 COPY --from=binary /out/lorvikd /lorvikd
 EXPOSE 8080

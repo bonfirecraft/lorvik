@@ -13,10 +13,10 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/BonfireTrunk/lorvik/internal/domain"
-	"github.com/BonfireTrunk/lorvik/internal/query"
-	"github.com/BonfireTrunk/lorvik/internal/server"
-	"github.com/BonfireTrunk/lorvik/internal/store"
+	"github.com/bonfirecraft/lorvik/internal/domain"
+	"github.com/bonfirecraft/lorvik/internal/query"
+	"github.com/bonfirecraft/lorvik/internal/server"
+	"github.com/bonfirecraft/lorvik/internal/store"
 )
 
 // These tests run the service over real Postgres with two requests at the same

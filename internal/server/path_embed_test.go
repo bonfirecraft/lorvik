@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/BonfireTrunk/lorvik/internal/apitypes"
+	"github.com/bonfirecraft/lorvik/internal/apitypes"
 )
 
 // Route inputs embed path structs. huma reads only exported fields, and an

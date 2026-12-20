@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/BonfireTrunk/lorvik/internal/apitypes"
-	"github.com/BonfireTrunk/lorvik/internal/domain"
+	"github.com/bonfirecraft/lorvik/internal/apitypes"
+	"github.com/bonfirecraft/lorvik/internal/domain"
 )
 
 // cardMutation loads a card in a transaction, with the locks of lockorder.go

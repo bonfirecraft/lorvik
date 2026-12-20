@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/BonfireTrunk/lorvik/internal/apitypes"
+	"github.com/bonfirecraft/lorvik/internal/apitypes"
 )
 
 func inboxAs(t *testing.T, e *testEnv, secret, session, query string) apitypes.Inbox {

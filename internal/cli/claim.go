@@ -5,8 +5,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/BonfireTrunk/lorvik/internal/apitypes"
-	"github.com/BonfireTrunk/lorvik/internal/client"
+	"github.com/bonfirecraft/lorvik/internal/apitypes"
+	"github.com/bonfirecraft/lorvik/internal/client"
 )
 
 type claimOp func(ctx context.Context, c *client.Client, slug string, n int64, in apitypes.ClaimCard) (apitypes.Card, error)

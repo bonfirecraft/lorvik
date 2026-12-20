@@ -7,9 +7,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/BonfireTrunk/lorvik/internal/domain"
-	"github.com/BonfireTrunk/lorvik/internal/query"
-	"github.com/BonfireTrunk/lorvik/internal/store/sqlcgen"
+	"github.com/bonfirecraft/lorvik/internal/domain"
+	"github.com/bonfirecraft/lorvik/internal/query"
+	"github.com/bonfirecraft/lorvik/internal/store/sqlcgen"
 )
 
 // CreateCard allocates the next number from the project and inserts the card

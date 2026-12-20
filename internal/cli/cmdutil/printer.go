@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/BonfireTrunk/lorvik/internal/apitypes"
+	"github.com/bonfirecraft/lorvik/internal/apitypes"
 )
 
 // NameFunc turns an actor into the name shown to people. A nil NameFunc, or

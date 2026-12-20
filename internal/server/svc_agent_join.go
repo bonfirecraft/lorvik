@@ -6,8 +6,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/BonfireTrunk/lorvik/internal/apitypes"
-	"github.com/BonfireTrunk/lorvik/internal/domain"
+	"github.com/bonfirecraft/lorvik/internal/apitypes"
+	"github.com/bonfirecraft/lorvik/internal/domain"
 )
 
 // JoinProject is an agent asking to join a project. With rights there it is

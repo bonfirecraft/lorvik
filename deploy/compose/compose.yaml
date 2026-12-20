@@ -23,7 +23,7 @@ services:
       retries: 10
 
   lorvikd:
-    image: ghcr.io/bonfiretrunk/lorvikd:${LORVIK_VERSION:?set LORVIK_VERSION in .env}
+    image: ghcr.io/bonfirecraft/lorvikd:${LORVIK_VERSION:?set LORVIK_VERSION in .env}
     restart: unless-stopped
     depends_on:
       db:

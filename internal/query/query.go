@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/BonfireTrunk/lorvik/internal/domain"
+	"github.com/bonfirecraft/lorvik/internal/domain"
 )
 
 // RemainingCap bounds every Remaining count so that paging never scans more

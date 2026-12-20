@@ -10,10 +10,10 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/BonfireTrunk/lorvik/internal/config"
-	"github.com/BonfireTrunk/lorvik/internal/domain"
-	"github.com/BonfireTrunk/lorvik/internal/server"
-	"github.com/BonfireTrunk/lorvik/internal/store"
+	"github.com/bonfirecraft/lorvik/internal/config"
+	"github.com/bonfirecraft/lorvik/internal/domain"
+	"github.com/bonfirecraft/lorvik/internal/server"
+	"github.com/bonfirecraft/lorvik/internal/store"
 )
 
 // openStore loads configuration and connects to Postgres.

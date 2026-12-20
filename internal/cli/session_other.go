@@ -5,7 +5,7 @@ package cli
 import (
 	"errors"
 
-	"github.com/BonfireTrunk/lorvik/internal/cli/cmdutil"
+	"github.com/bonfirecraft/lorvik/internal/cli/cmdutil"
 )
 
 // lookupProc has no process table here; the label falls back to the CLI's

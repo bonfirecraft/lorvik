@@ -8,7 +8,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/BonfireTrunk/lorvik/internal/config"
+	"github.com/bonfirecraft/lorvik/internal/config"
 )
 
 func headersOf(t *testing.T, publicURL, path string) http.Header {

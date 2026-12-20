@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/BonfireTrunk/lorvik/internal/domain"
+	"github.com/bonfirecraft/lorvik/internal/domain"
 )
 
 // The sign-in limits. They are fixed on purpose: a number an operator can

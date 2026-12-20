@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/BonfireTrunk/lorvik/internal/apitypes"
+	"github.com/bonfirecraft/lorvik/internal/apitypes"
 )
 
 func TestGetPageRoutesAndHTMLIsNotEscaped(t *testing.T) {

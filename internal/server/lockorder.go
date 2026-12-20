@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/BonfireTrunk/lorvik/internal/domain"
+	"github.com/bonfirecraft/lorvik/internal/domain"
 )
 
 // Row lock order.

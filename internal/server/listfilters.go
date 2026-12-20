@@ -3,8 +3,8 @@ package server
 import (
 	"time"
 
-	"github.com/BonfireTrunk/lorvik/internal/domain"
-	"github.com/BonfireTrunk/lorvik/internal/query"
+	"github.com/bonfirecraft/lorvik/internal/domain"
+	"github.com/bonfirecraft/lorvik/internal/query"
 )
 
 // parseInstant reads an RFC 3339 query value; empty is the zero time.

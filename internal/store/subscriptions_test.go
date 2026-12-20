@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/BonfireTrunk/lorvik/internal/domain"
+	"github.com/bonfirecraft/lorvik/internal/domain"
 )
 
 func (e *env) subscribe(t *testing.T, c domain.Card, session string, at time.Time) {

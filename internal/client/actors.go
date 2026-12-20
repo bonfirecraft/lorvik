@@ -6,7 +6,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/BonfireTrunk/lorvik/internal/apitypes"
+	"github.com/bonfirecraft/lorvik/internal/apitypes"
 )
 
 // actorsChunk bounds how many ids go into one GET /actors request.

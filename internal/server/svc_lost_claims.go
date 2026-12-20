@@ -7,7 +7,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/BonfireTrunk/lorvik/internal/domain"
+	"github.com/bonfirecraft/lorvik/internal/domain"
 )
 
 // Every change that can take away someone's standing in a project calls one of

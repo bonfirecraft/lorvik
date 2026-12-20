@@ -5,7 +5,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/BonfireTrunk/lorvik/internal/cli/cmdutil"
+	"github.com/bonfirecraft/lorvik/internal/cli/cmdutil"
 )
 
 // refuseClearText stops a sign-in that would send a password or a GitHub

@@ -6,7 +6,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/BonfireTrunk/lorvik/internal/domain"
+	"github.com/bonfirecraft/lorvik/internal/domain"
 )
 
 func (e *env) requestKey(actor domain.ActorRef, key string) domain.RequestKey {

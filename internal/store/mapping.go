@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/BonfireTrunk/lorvik/internal/domain"
-	"github.com/BonfireTrunk/lorvik/internal/store/sqlcgen"
+	"github.com/bonfirecraft/lorvik/internal/domain"
+	"github.com/bonfirecraft/lorvik/internal/store/sqlcgen"
 )
 
 // Conversions between the generated row types and the domain. Ids are

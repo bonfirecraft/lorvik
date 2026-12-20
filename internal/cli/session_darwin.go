@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/BonfireTrunk/lorvik/internal/cli/cmdutil"
+	"github.com/bonfirecraft/lorvik/internal/cli/cmdutil"
 )
 
 // lookupProc asks ps for the parent pid, start time and command of pid.

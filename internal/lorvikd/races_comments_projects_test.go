@@ -5,7 +5,7 @@ package lorvikd
 import (
 	"testing"
 
-	"github.com/BonfireTrunk/lorvik/internal/apitypes"
+	"github.com/bonfirecraft/lorvik/internal/apitypes"
 )
 
 func TestACommentIsOrderedBeforeALaterSeenMark(t *testing.T) {

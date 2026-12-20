@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/BonfireTrunk/lorvik/internal/client"
+	"github.com/bonfirecraft/lorvik/internal/client"
 )
 
 // Exit codes. They are part of the CLI contract.
