@@ -11,7 +11,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/BonfireTrunk/lorvik/internal/cli/cmdutil"
+	"github.com/bonfirecraft/lorvik/internal/cli/cmdutil"
 )
 
 // The skill is what a model reads before it touches the CLI, so it must name

@@ -3,7 +3,7 @@ package cmdutil
 import (
 	"testing"
 
-	"github.com/BonfireTrunk/lorvik/internal/apitypes"
+	"github.com/bonfirecraft/lorvik/internal/apitypes"
 )
 
 func TestAuthorMarksAgentsOnly(t *testing.T) {

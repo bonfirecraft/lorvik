@@ -20,9 +20,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/BonfireTrunk/lorvik/internal/apitypes"
-	"github.com/BonfireTrunk/lorvik/internal/cli/cmdutil"
-	"github.com/BonfireTrunk/lorvik/internal/client"
+	"github.com/bonfirecraft/lorvik/internal/apitypes"
+	"github.com/bonfirecraft/lorvik/internal/cli/cmdutil"
+	"github.com/bonfirecraft/lorvik/internal/client"
 )
 
 // The outbox holds the writes a command could not send because the server was

@@ -5,9 +5,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/BonfireTrunk/lorvik/internal/apitypes"
-	"github.com/BonfireTrunk/lorvik/internal/cli/cmdutil"
-	"github.com/BonfireTrunk/lorvik/internal/client"
+	"github.com/bonfirecraft/lorvik/internal/apitypes"
+	"github.com/bonfirecraft/lorvik/internal/cli/cmdutil"
+	"github.com/bonfirecraft/lorvik/internal/client"
 )
 
 // nameOf is the cmdutil.NameFunc over the per-process cache. It returns ""

@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/BonfireTrunk/lorvik/internal/apitypes"
-	"github.com/BonfireTrunk/lorvik/internal/cli/cmdutil"
+	"github.com/bonfirecraft/lorvik/internal/apitypes"
+	"github.com/bonfirecraft/lorvik/internal/cli/cmdutil"
 )
 
 func inboxRoutes(rec *recorder, in apitypes.Inbox) map[string]http.HandlerFunc {

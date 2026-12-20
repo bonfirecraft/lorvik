@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/BonfireTrunk/lorvik/internal/apitypes"
-	"github.com/BonfireTrunk/lorvik/internal/domain"
+	"github.com/bonfirecraft/lorvik/internal/apitypes"
+	"github.com/bonfirecraft/lorvik/internal/domain"
 )
 
 // sessionAgent is agentOf for a chat grant: the agent's owner or a caller who

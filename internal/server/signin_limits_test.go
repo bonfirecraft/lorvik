@@ -19,8 +19,8 @@ import (
 
 	"golang.org/x/crypto/argon2"
 
-	"github.com/BonfireTrunk/lorvik/internal/apitypes"
-	"github.com/BonfireTrunk/lorvik/internal/domain"
+	"github.com/bonfirecraft/lorvik/internal/apitypes"
+	"github.com/bonfirecraft/lorvik/internal/domain"
 )
 
 const (

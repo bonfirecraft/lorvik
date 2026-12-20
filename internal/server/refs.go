@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/BonfireTrunk/lorvik/internal/apitypes"
-	"github.com/BonfireTrunk/lorvik/internal/domain"
+	"github.com/bonfirecraft/lorvik/internal/apitypes"
+	"github.com/bonfirecraft/lorvik/internal/domain"
 )
 
 // syncRefs replaces the stored [[...]] references of an entity's text with

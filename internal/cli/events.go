@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/BonfireTrunk/lorvik/internal/apitypes"
-	"github.com/BonfireTrunk/lorvik/internal/cli/cmdutil"
+	"github.com/bonfirecraft/lorvik/internal/apitypes"
+	"github.com/bonfirecraft/lorvik/internal/cli/cmdutil"
 )
 
 // payload is an event's decoded payload. The server writes plain JSON

@@ -1,4 +1,4 @@
-module github.com/BonfireTrunk/lorvik
+module github.com/bonfirecraft/lorvik
 
 go 1.27.0
 

@@ -6,8 +6,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/BonfireTrunk/lorvik/internal/apitypes"
-	"github.com/BonfireTrunk/lorvik/internal/domain"
+	"github.com/bonfirecraft/lorvik/internal/apitypes"
+	"github.com/bonfirecraft/lorvik/internal/domain"
 )
 
 // Anyone may create an org, so an org's admin is a stranger to the people of

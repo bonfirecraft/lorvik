@@ -17,8 +17,8 @@ import (
 	"github.com/pressly/goose/v3"
 	"github.com/pressly/goose/v3/lock"
 
-	"github.com/BonfireTrunk/lorvik/internal/domain"
-	"github.com/BonfireTrunk/lorvik/internal/store/sqlcgen"
+	"github.com/bonfirecraft/lorvik/internal/domain"
+	"github.com/bonfirecraft/lorvik/internal/store/sqlcgen"
 )
 
 //go:embed migrations/*.sql

@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/BonfireTrunk/lorvik/internal/apitypes"
-	"github.com/BonfireTrunk/lorvik/internal/domain"
+	"github.com/bonfirecraft/lorvik/internal/apitypes"
+	"github.com/bonfirecraft/lorvik/internal/domain"
 )
 
 // pat adds a GitHub account and the Lorvik user behind it, and returns the

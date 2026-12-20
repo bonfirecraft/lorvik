@@ -3,8 +3,8 @@ package cli
 import (
 	"github.com/spf13/cobra"
 
-	"github.com/BonfireTrunk/lorvik/internal/build"
-	"github.com/BonfireTrunk/lorvik/internal/cli/cmdutil"
+	"github.com/bonfirecraft/lorvik/internal/build"
+	"github.com/bonfirecraft/lorvik/internal/cli/cmdutil"
 )
 
 func newVersion(a *app) *cobra.Command {

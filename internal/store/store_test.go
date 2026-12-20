@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/BonfireTrunk/lorvik/internal/domain"
+	"github.com/bonfirecraft/lorvik/internal/domain"
 )
 
 const defaultTestDatabaseURL = "postgres://lorvik:lorvik@localhost:5432/lorvik_test?sslmode=disable"

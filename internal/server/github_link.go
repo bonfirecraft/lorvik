@@ -4,7 +4,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/BonfireTrunk/lorvik/internal/domain"
+	"github.com/bonfirecraft/lorvik/internal/domain"
 )
 
 // pendingLink is a GitHub link a signed-in user started: who gets the

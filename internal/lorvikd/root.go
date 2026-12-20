@@ -12,12 +12,12 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/BonfireTrunk/lorvik/internal/build"
-	"github.com/BonfireTrunk/lorvik/internal/config"
-	"github.com/BonfireTrunk/lorvik/internal/logging"
-	"github.com/BonfireTrunk/lorvik/internal/server"
-	"github.com/BonfireTrunk/lorvik/internal/store"
-	"github.com/BonfireTrunk/lorvik/web"
+	"github.com/bonfirecraft/lorvik/internal/build"
+	"github.com/bonfirecraft/lorvik/internal/config"
+	"github.com/bonfirecraft/lorvik/internal/logging"
+	"github.com/bonfirecraft/lorvik/internal/server"
+	"github.com/bonfirecraft/lorvik/internal/store"
+	"github.com/bonfirecraft/lorvik/web"
 )
 
 // Main is the entry point called by cmd/lorvikd. It returns the exit code.

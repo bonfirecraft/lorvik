@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"slices"
 
-	"github.com/BonfireTrunk/lorvik/internal/apitypes"
-	"github.com/BonfireTrunk/lorvik/internal/domain"
+	"github.com/bonfirecraft/lorvik/internal/apitypes"
+	"github.com/bonfirecraft/lorvik/internal/domain"
 )
 
 // DeleteMe deletes the calling person's account for good (#417 A): their

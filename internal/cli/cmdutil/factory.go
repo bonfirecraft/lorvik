@@ -4,7 +4,7 @@ import (
 	"io"
 	"time"
 
-	"github.com/BonfireTrunk/lorvik/internal/client"
+	"github.com/bonfirecraft/lorvik/internal/client"
 )
 
 // Factory carries the dependencies every command may need. Commands take it

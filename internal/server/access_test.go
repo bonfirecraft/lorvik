@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/BonfireTrunk/lorvik/internal/domain"
+	"github.com/bonfirecraft/lorvik/internal/domain"
 )
 
 // access.can is the one place a role or rights decide a permission in a

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/BonfireTrunk/lorvik/internal/apitypes"
+	"github.com/bonfirecraft/lorvik/internal/apitypes"
 )
 
 func ts(d time.Duration) string { return url.QueryEscape(t0.Add(d).Format(time.RFC3339)) }

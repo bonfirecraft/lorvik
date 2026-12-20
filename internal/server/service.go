@@ -7,7 +7,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/BonfireTrunk/lorvik/internal/domain"
+	"github.com/bonfirecraft/lorvik/internal/domain"
 )
 
 // Service implements the API semantics on top of a Store. Handlers parse

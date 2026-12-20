@@ -46,7 +46,7 @@ export LORVIK_API_URL=http://localhost:8080 LORVIK_TOKEN=lvk_u_...
 
 ## Self-host
 
-`deploy/compose/compose.yaml` runs `lorvikd` (image `ghcr.io/bonfiretrunk/lorvikd`) with Postgres. The server does not create its tables or its first user by itself, so a fresh install takes four steps, in this order. Run them in `deploy/compose`.
+`deploy/compose/compose.yaml` runs `lorvikd` (image `ghcr.io/bonfirecraft/lorvikd`) with Postgres. The server does not create its tables or its first user by itself, so a fresh install takes four steps, in this order. Run them in `deploy/compose`.
 
 1. Write `.env`. Replace `X.Y.Z` with a released version. The database password is generated:
 
@@ -106,4 +106,4 @@ Either way, invite others by GitHub username on the Access page.
 
 ## Licensing
 
-Server code is AGPL-3.0-only. The CLI, the API wire types and the skill are Apache-2.0. See `LICENSING.md`. Contributions are made under the [BonfireTrunk Contributor Agreement v1](https://github.com/BonfireTrunk/.github/blob/cla-v1/CLA.md), accepted with a tick box in the pull request.
+Server code is AGPL-3.0-only. The CLI, the API wire types and the skill are Apache-2.0. See `LICENSING.md`. Contributions are made under the [bonfirecraft Contributor Agreement v1](https://github.com/bonfirecraft/.github/blob/cla-v1/CLA.md), accepted with a tick box in the pull request.

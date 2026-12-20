@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/BonfireTrunk/lorvik/internal/apitypes"
+	"github.com/bonfirecraft/lorvik/internal/apitypes"
 )
 
 func TestFoldBriefSummaryComesFromClosingNote(t *testing.T) {

@@ -5,8 +5,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/BonfireTrunk/lorvik/internal/query"
-	"github.com/BonfireTrunk/lorvik/internal/store/sqlcgen"
+	"github.com/bonfirecraft/lorvik/internal/query"
+	"github.com/bonfirecraft/lorvik/internal/store/sqlcgen"
 )
 
 // The keysets below only go forward, so they name no reverse order.

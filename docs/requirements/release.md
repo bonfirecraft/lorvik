@@ -26,7 +26,7 @@ The dashboard is built once by the `before` hooks (`bun install --frozen-lockfil
 `install.sh` at the repo root, POSIX `sh`, `set -eu`, no `sudo`. Usage: `sh install.sh [version]`.
 
 - OS from `uname -s` (`linux`, `darwin`; anything else is refused). Arch from `uname -m` (`x86_64`/`amd64` to `amd64`, `aarch64`/`arm64` to `arm64`; anything else is refused).
-- No version: `https://github.com/BonfireTrunk/lorvik/releases/latest/download/<asset>`. With a version (a tag such as `v0.3.0`): `.../releases/download/<version>/<asset>`.
+- No version: `https://github.com/bonfirecraft/lorvik/releases/latest/download/<asset>`. With a version (a tag such as `v0.3.0`): `.../releases/download/<version>/<asset>`.
 - Downloads `lorvik_<os>_<arch>.tar.gz` and `checksums.txt` with `curl`. Without `curl`, `wget` is used with redirects off: it works for a plain-http localhost source and for an https source that does not redirect, and stops with a message to install `curl` otherwise (GitHub redirects), because `wget` cannot refuse a redirect from https to http.
 - Verifies the archive's sha256 against `checksums.txt` using `sha256sum` or `shasum -a 256`. A missing entry, a missing hash tool or a mismatch aborts before anything is installed.
 - Extracts only `lorvik` and moves it into `${LORVIK_INSTALL_DIR:-$HOME/.local/bin}` (created if missing; replaced via a temp name in the same directory, so an upgrade never leaves a half-written binary).
@@ -42,7 +42,7 @@ The runtime stage of `Dockerfile` is `gcr.io/distroless/static-debian13:nonroot`
 | `source` (default) | `golang:1.27` (matches the `go` line in `go.mod`) builds it from the checkout with `CGO_ENABLED=0 -trimpath` and `VERSION`/`COMMIT` build args | `task docker:build`, local work |
 | `released` | `linux_<arch>/lorvikd` in the build context, unpacked from a release archive | the release workflow (2.5) |
 
-The published image is `ghcr.io/bonfiretrunk/lorvikd:<version>` for linux amd64 and arm64. No `latest` tag is pushed, and `deploy/compose/compose.yaml` requires `LORVIK_VERSION`, so an install never changes version on its own.
+The published image is `ghcr.io/bonfirecraft/lorvikd:<version>` for linux amd64 and arm64. No `latest` tag is pushed, and `deploy/compose/compose.yaml` requires `LORVIK_VERSION`, so an install never changes version on its own.
 
 A `source` build does not build the dashboard: the build context's `web/dist` is embedded. Run `task web:build` before `task docker:build` (`docker build -t lorvikd:snapshot .` with `VERSION`/`COMMIT` build args). `.dockerignore` keeps `.git`, `bin/`, `dist/`, `tmp/` and `web/node_modules` out of the context but keeps `web/dist`.
 
@@ -76,7 +76,7 @@ Setting `LORVIK_AUTO_MIGRATE=true` collapses these into one for single-instance 
 
 ### 2.5 Releasing
 
-A release follows the BonfireTrunk release contract. The shared workflows live in `BonfireTrunk/.github` and are pinned here to a reviewed full commit, never to a branch.
+A release follows the bonfirecraft release contract. The shared workflows live in `bonfirecraft/.github` and are pinned here to a reviewed full commit, never to a branch.
 
 ```mermaid
 flowchart LR

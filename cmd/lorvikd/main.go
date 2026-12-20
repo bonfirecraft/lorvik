@@ -4,7 +4,7 @@ package main
 import (
 	"os"
 
-	"github.com/BonfireTrunk/lorvik/internal/lorvikd"
+	"github.com/bonfirecraft/lorvik/internal/lorvikd"
 )
 
 func main() {

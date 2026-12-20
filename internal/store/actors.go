@@ -8,9 +8,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/BonfireTrunk/lorvik/internal/domain"
-	"github.com/BonfireTrunk/lorvik/internal/query"
-	"github.com/BonfireTrunk/lorvik/internal/store/sqlcgen"
+	"github.com/bonfirecraft/lorvik/internal/domain"
+	"github.com/bonfirecraft/lorvik/internal/query"
+	"github.com/bonfirecraft/lorvik/internal/store/sqlcgen"
 )
 
 // CreateOrg inserts an org with the caller's id.

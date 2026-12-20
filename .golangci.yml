@@ -58,4 +58,4 @@ formatters:
   enable: [gofmt, goimports]
   settings:
     goimports:
-      local-prefixes: [github.com/BonfireTrunk/lorvik]
+      local-prefixes: [github.com/bonfirecraft/lorvik]

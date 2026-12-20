@@ -1,6 +1,6 @@
 # Lorvik: project plan
 
-Status: draft, 2026-10-18. Owner: venkata-kishore. This document is the working plan for the first four phases. All open questions are resolved as of 2026-10-18; section 10 records the latest.
+Status: draft, 2026-10-18. Owner: vakyakara. This document is the working plan for the first four phases. All open questions are resolved as of 2026-10-18; section 10 records the latest.
 
 ## 1. What Lorvik is
 
@@ -21,7 +21,7 @@ Design principles:
 |---|---|---|
 | Language | Go for CLI and server | Research in `docs/research/`. Conventions in `AGENTS.md` |
 | Frontend | Vue 3, TypeScript, Tailwind CSS v4 | Fixed by owner |
-| Repo and module path | `github.com/BonfireTrunk/lorvik` | Moved from the personal account to the BonfireTrunk org on 2026-11-09; the org release workflow needs the module path in GitHub's case |
+| Repo and module path | `github.com/bonfirecraft/lorvik` | Moved from the personal account to the bonfirecraft org on 2026-11-09; the org release workflow needs the module path in GitHub's case |
 | Agent access | CLI plus SKILL.md only | No MCP. Owner's call |
 | Data | Server plus Postgres, never local-only | Multi-machine is the norm |
 | Multi-tenancy | In use from day one: org, project, card. A server holds any number of orgs and any signed-in person may create one | Owner's direction 2026-11-12 (#349, #350) |
@@ -29,7 +29,7 @@ Design principles:
 | Card model | Parent and child cards allowed; skill teaches agents the discipline | Owner's call. No status roll-up in v1 |
 | Knowledge | Decisions are first-class. Notes at org level (cross-project) and project level. Comments attach to cards. In-repo `docs/` stays the home for code documentation | Owner's call 2026-10-18. Not a wiki |
 | Binaries | `lorvik` (CLI) and `lorvikd` (server with embedded UI) | See 3.1 |
-| License | AGPL-3.0 for server, Apache-2.0 for CLI and skill, the BonfireTrunk Contributor Agreement v1 for all contributions | Licenses decided 2026-10-18; the org's agreement replaced Lorvik's own CLA on 2026-11-09. Lawyer to confirm the agreement text. See 2.1 |
+| License | AGPL-3.0 for server, Apache-2.0 for CLI and skill, the bonfirecraft Contributor Agreement v1 for all contributions | Licenses decided 2026-10-18; the org's agreement replaced Lorvik's own CLA on 2026-11-09. Lawyer to confirm the agreement text. See 2.1 |
 | Self-host DB | External Postgres (docker compose provided), no SQLite, no embedded Postgres | See 3.5 |
 | Ids and schema | Snowflake bigint ids, smallint enums, no foreign key constraints, keyset paging everywhere, no cached names | Decided 2026-10-19 to 2026-10-21. See 3.3 |
 | Roles | Five hardcoded roles (viewer, member, reviewer, admin, owner) with a permission table in Go; agents capped at reviewer; project-level roles | Decided 2026-10-20. Custom roles deferred |
@@ -40,7 +40,7 @@ Design principles:
 
 `cmd/lorvikd`, `internal/server`, `internal/store` and domain packages under AGPL-3.0. `cmd/lorvik`, `internal/cli`, `internal/client`, `internal/apitypes` and `skills/` under Apache-2.0. Per-directory LICENSE files plus a root LICENSE that explains the split.
 
-Contributor agreement: the [BonfireTrunk Contributor Agreement v1](https://github.com/BonfireTrunk/.github/blob/cla-v1/CLA.md), shared by every public BonfireTrunk repository. It grants the maintainer a perpetual, sublicensable copyright and patent license to each contribution, with the right to license it on any terms. A contributor accepts it by ticking its box in the pull request description; the `cla` check (`.github/workflows/cla.yml`, calling the org's `cla-check.yml`) stays red until the box is ticked. This keeps the option to relicense or dual-license future versions. Already released versions stay AGPL and may be forked; relicensing never reaches backwards. Have a lawyer review the agreement text before the first external contribution.
+Contributor agreement: the [bonfirecraft Contributor Agreement v1](https://github.com/bonfirecraft/.github/blob/cla-v1/CLA.md), shared by every public bonfirecraft repository. It grants the maintainer a perpetual, sublicensable copyright and patent license to each contribution, with the right to license it on any terms. A contributor accepts it by ticking its box in the pull request description; the `cla` check (`.github/workflows/cla.yml`, calling the org's `cla-check.yml`) stays red until the box is ticked. This keeps the option to relicense or dual-license future versions. Already released versions stay AGPL and may be forked; relicensing never reaches backwards. Have a lawyer review the agreement text before the first external contribution.
 
 ## 3. Architecture
 
@@ -161,7 +161,7 @@ Rules: stdout is data, stderr is diagnostics, exit codes are stable, errors name
 
 Sections: when to pull work; claim before working, heartbeat on long tasks; when to create cards (discovered work, follow-ups, bugs); parent and child discipline; when to ask a question on the board instead of guessing or asking in the terminal; what to do when blocked; finishing a card (comment, links); searching decisions before any consequential choice and recording one after a question is answered; when to write an org-level note versus a project note; reading the inbox; context economy rules (prefer `next` over `ls`, prefer `decisions search` and `notes search` over `show`).
 
-Install: `npx skills add BonfireTrunk/lorvik` once published; the installer symlinks into each harness's skill directory. Note: Claude Code does not read `.agents/skills`, so the Claude path is `.claude/skills`.
+Install: `npx skills add bonfirecraft/lorvik` once published; the installer symlinks into each harness's skill directory. Note: Claude Code does not read `.agents/skills`, so the Claude path is `.claude/skills`.
 
 ## 6. Repository layout
 
@@ -190,7 +190,7 @@ scripts/install.sh
 ### Phase 0: bootstrap (1 to 2 sessions)
 
 - License files in place, the contributor agreement check in `.github/workflows/cla.yml`, `AGENTS.md` with exact commands and layout rules pointing at the Go skill.
-- `go mod init github.com/BonfireTrunk/lorvik`, `go 1.27.0` line set deliberately.
+- `go mod init github.com/bonfirecraft/lorvik`, `go 1.27.0` line set deliberately.
 - Taskfile with `generate`, `build`, `test`, `lint`, `dev`, `web:build`. golangci-lint v2 config. `go tool` pins for sqlc and goose.
 - Vue 3 + TS + Tailwind v4 scaffold in `web/` with `dist/.gitkeep`; embed shim compiles with and without `noui`.
 - `lorvikd serve` returns a health check. `lorvik version` prints a stamped version.

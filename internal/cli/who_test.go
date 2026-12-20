@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/BonfireTrunk/lorvik/internal/apitypes"
+	"github.com/bonfirecraft/lorvik/internal/apitypes"
 )
 
 func liveClaim(holder apitypes.Actor, session, project string, number int64, title string, claimedAgo, left time.Duration) apitypes.LiveClaim {

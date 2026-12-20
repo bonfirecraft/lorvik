@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/BonfireTrunk/lorvik/internal/cli/cmdutil"
+	"github.com/bonfirecraft/lorvik/internal/cli/cmdutil"
 )
 
 func TestSignInRefusesPlainHTTPAwayFromThisMachine(t *testing.T) {

@@ -3,8 +3,8 @@ package lorvikd
 import (
 	"context"
 
-	"github.com/BonfireTrunk/lorvik/internal/server"
-	"github.com/BonfireTrunk/lorvik/internal/store"
+	"github.com/bonfirecraft/lorvik/internal/server"
+	"github.com/bonfirecraft/lorvik/internal/store"
 )
 
 // serverStore adapts the Postgres store to server.Store. The store cannot

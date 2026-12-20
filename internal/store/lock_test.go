@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/BonfireTrunk/lorvik/internal/domain"
+	"github.com/bonfirecraft/lorvik/internal/domain"
 )
 
 func (e *env) lock(name string, ttl time.Duration) domain.Lock {

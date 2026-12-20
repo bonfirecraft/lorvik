@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/BonfireTrunk/lorvik/internal/apitypes"
+	"github.com/bonfirecraft/lorvik/internal/apitypes"
 )
 
 var stampNow = strconv.FormatInt(fixedNow.Unix(), 10)

@@ -6,8 +6,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/BonfireTrunk/lorvik/internal/domain"
-	"github.com/BonfireTrunk/lorvik/internal/query"
+	"github.com/bonfirecraft/lorvik/internal/domain"
+	"github.com/bonfirecraft/lorvik/internal/query"
 )
 
 func TestFoldAndAcceptanceSurviveAnUpdateRoundTrip(t *testing.T) {

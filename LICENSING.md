@@ -11,6 +11,6 @@ Directories under the Apache-2.0 license carry their own `LICENSE` file. Anythin
 
 Why the split: the server is AGPL so that anyone who runs a modified Lorvik service for others must share their changes. The CLI and skill are Apache-2.0 so they can be installed into any agent environment without license friction.
 
-Contributions are made under the [BonfireTrunk Contributor Agreement v1](https://github.com/BonfireTrunk/.github/blob/cla-v1/CLA.md), shared by every public BonfireTrunk repository. Accept it by ticking its box in the pull request description; the `cla` check on each pull request stays red until the box is ticked.
+Contributions are made under the [bonfirecraft Contributor Agreement v1](https://github.com/bonfirecraft/.github/blob/cla-v1/CLA.md), shared by every public bonfirecraft repository. Accept it by ticking its box in the pull request description; the `cla` check on each pull request stays red until the box is ticked.
 
 SPDX identifiers: `AGPL-3.0-only` and `Apache-2.0`.

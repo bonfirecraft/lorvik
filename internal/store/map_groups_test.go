@@ -5,8 +5,8 @@ package store
 import (
 	"testing"
 
-	"github.com/BonfireTrunk/lorvik/internal/domain"
-	"github.com/BonfireTrunk/lorvik/internal/query"
+	"github.com/bonfirecraft/lorvik/internal/domain"
+	"github.com/bonfirecraft/lorvik/internal/query"
 )
 
 func (e *env) mapSeed(t *testing.T) (s1, s2, empty domain.Card, cards map[string]domain.Card) {

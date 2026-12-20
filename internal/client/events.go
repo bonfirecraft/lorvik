@@ -10,7 +10,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/BonfireTrunk/lorvik/internal/apitypes"
+	"github.com/bonfirecraft/lorvik/internal/apitypes"
 )
 
 // EventsParams are the query parameters of GET /events. After and Before are

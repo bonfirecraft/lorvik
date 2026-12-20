@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/BonfireTrunk/lorvik/internal/cli/cmdutil"
+	"github.com/bonfirecraft/lorvik/internal/cli/cmdutil"
 )
 
 // lookupProc reads /proc/<pid>/stat.

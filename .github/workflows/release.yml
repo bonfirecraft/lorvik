@@ -15,7 +15,7 @@ jobs:
   release:
     permissions:
       contents: write
-    uses: BonfireTrunk/.github/.github/workflows/go-release.yml@96e2b0a666088c279b155515bad74cb5a1d84544
+    uses: bonfirecraft/.github/.github/workflows/go-release.yml@v2.0.0
     with:
       assets-command: ./scripts/release-assets.sh
 
@@ -29,7 +29,7 @@ jobs:
       contents: read
       packages: write
     env:
-      IMAGE: ghcr.io/bonfiretrunk/lorvikd
+      IMAGE: ghcr.io/bonfirecraft/lorvikd
       ARCHITECTURES: amd64 arm64
     defaults:
       run:

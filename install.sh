@@ -16,7 +16,7 @@
 #                          that do not redirect (GitHub does: install curl).
 set -eu
 
-REPO="BonfireTrunk/lorvik"
+REPO="bonfirecraft/lorvik"
 
 fail() {
 	printf 'install.sh: %s\n' "$*" >&2

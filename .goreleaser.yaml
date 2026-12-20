@@ -21,9 +21,9 @@ builds:
     flags: [-trimpath]
     ldflags:
       - -s -w
-      - -X github.com/BonfireTrunk/lorvik/internal/build.Version={{.Version}}
-      - -X github.com/BonfireTrunk/lorvik/internal/build.Commit={{.ShortCommit}}
-      - -X github.com/BonfireTrunk/lorvik/internal/build.Date={{.Date}}
+      - -X github.com/bonfirecraft/lorvik/internal/build.Version={{.Version}}
+      - -X github.com/bonfirecraft/lorvik/internal/build.Commit={{.ShortCommit}}
+      - -X github.com/bonfirecraft/lorvik/internal/build.Date={{.Date}}
   - id: lorvikd
     main: ./cmd/lorvikd
     binary: lorvikd
@@ -33,9 +33,9 @@ builds:
     flags: [-trimpath]
     ldflags:
       - -s -w
-      - -X github.com/BonfireTrunk/lorvik/internal/build.Version={{.Version}}
-      - -X github.com/BonfireTrunk/lorvik/internal/build.Commit={{.ShortCommit}}
-      - -X github.com/BonfireTrunk/lorvik/internal/build.Date={{.Date}}
+      - -X github.com/bonfirecraft/lorvik/internal/build.Version={{.Version}}
+      - -X github.com/bonfirecraft/lorvik/internal/build.Commit={{.ShortCommit}}
+      - -X github.com/bonfirecraft/lorvik/internal/build.Date={{.Date}}
 
 archives:
   - id: lorvik

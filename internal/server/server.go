@@ -15,8 +15,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/BonfireTrunk/lorvik/internal/config"
-	"github.com/BonfireTrunk/lorvik/internal/domain"
+	"github.com/bonfirecraft/lorvik/internal/config"
+	"github.com/bonfirecraft/lorvik/internal/domain"
 )
 
 // Deps are the collaborators the server needs. Everything is injected; the

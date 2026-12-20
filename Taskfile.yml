@@ -2,7 +2,7 @@
 version: "3"
 
 vars:
-  MODULE: github.com/BonfireTrunk/lorvik
+  MODULE: github.com/bonfirecraft/lorvik
   VERSION:
     sh: git describe --tags --always --dirty 2>/dev/null || echo dev
   COMMIT:
