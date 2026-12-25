@@ -16,7 +16,7 @@ Usage
 
 Commands
   accept      Accept a proposed decision
-  edit        Edit a proposed decision's title or sections
+  edit        Edit a proposed decision's title, sections or page
   link        Apply a decision to a card
   ls          List decisions, newest first
   reject      Reject a proposed decision

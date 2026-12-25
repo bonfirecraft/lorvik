@@ -36,10 +36,13 @@ func newAPI(d Deps, svc *Service) http.Handler {
 	r.registerHealth()
 	r.registerProjects()
 	r.registerCards()
+	r.registerAttachments()
 	r.registerNotes()
 	r.registerFeed()
 	r.registerLocks()
 	r.registerActors()
+	r.registerNotifications()
+	r.registerPulse()
 	newGitHubWeb(svc, d.Config, d.Logger).registerLink(mux)
 	h := newAuthenticator(svc, d.Logger).middleware(mux)
 	if svc == nil {

@@ -1,12 +1,12 @@
 -- name: InsertCard :one
 INSERT INTO cards (id, org_id, project_id, number, parent_id, kind, status, drop_reason, priority,
-                   created_by_kind, created_by_id, assignee_kind, assignee_id, answer_relayed, for_person,
+                   created_by_kind, created_by_id, assignee_kind, assignee_id, answer_relayed, for_person, verify,
                    answered_by_kind, answered_by_id, answered_at, closed_at,
-                   version, page_bytes, created_at, updated_at, title, body, question_choices, answer, branch, lane)
+                   version, page_bytes, attachment_count, created_at, updated_at, title, body, question_choices, answer, branch, lane, git_info)
 VALUES (@id, @org_id, @project_id, @number, @parent_id, @kind, @status, @drop_reason, @priority,
-        @created_by_kind, @created_by_id, @assignee_kind, @assignee_id, @answer_relayed, @for_person,
+        @created_by_kind, @created_by_id, @assignee_kind, @assignee_id, @answer_relayed, @for_person, @verify,
         @answered_by_kind, @answered_by_id, @answered_at, @closed_at,
-        1, @page_bytes, @created_at, @created_at, @title, @body, @question_choices, @answer, @branch, @lane)
+        1, @page_bytes, @attachment_count, @created_at, @created_at, @title, @body, @question_choices, @answer, @branch, @lane, @git_info)
 RETURNING *;
 
 -- name: GetCard :one
@@ -40,6 +40,9 @@ WHERE c.project_id = @project_id
       WHERE l.to_card_id = c.id AND l.kind = @blocks_kind AND b.status >= 0)
   AND (c.parent_id IS NULL OR NOT EXISTS (
       SELECT 1 FROM cards p WHERE p.id = c.parent_id AND p.status = @dropped_status))
+  AND (NOT c.verify OR c.parent_id IS NULL OR NOT EXISTS (
+      SELECT 1 FROM cards sib
+      WHERE sib.parent_id = c.parent_id AND sib.id <> c.id AND NOT sib.verify AND sib.status >= 0))
   AND (c.lane IS NULL OR (
       NOT EXISTS (SELECT 1 FROM cards w WHERE w.project_id = c.project_id AND w.status = @working_status AND w.lane = c.lane)
       AND NOT EXISTS (SELECT 1 FROM locks k WHERE k.org_id = c.org_id AND k.name = c.lane AND k.expires_at > sqlc.arg(now)::timestamptz)))
@@ -61,6 +64,9 @@ WHERE c.project_id = @project_id
       WHERE l.to_card_id = c.id AND l.kind = @blocks_kind AND b.status >= 0)
   AND (c.parent_id IS NULL OR NOT EXISTS (
       SELECT 1 FROM cards p WHERE p.id = c.parent_id AND p.status = @dropped_status))
+  AND (NOT c.verify OR c.parent_id IS NULL OR NOT EXISTS (
+      SELECT 1 FROM cards sib
+      WHERE sib.parent_id = c.parent_id AND sib.id <> c.id AND NOT sib.verify AND sib.status >= 0))
   AND c.lane IS NOT NULL
   AND (EXISTS (SELECT 1 FROM cards w WHERE w.project_id = c.project_id AND w.status = @working_status AND w.lane = c.lane)
        OR EXISTS (SELECT 1 FROM locks k WHERE k.org_id = c.org_id AND k.name = c.lane AND k.expires_at > sqlc.arg(now)::timestamptz))
@@ -71,12 +77,14 @@ ORDER BY c.lane;
 UPDATE cards
 SET status = @status, drop_reason = @drop_reason, priority = @priority, parent_id = @parent_id,
     assignee_kind = @assignee_kind, assignee_id = @assignee_id, answer_relayed = @answer_relayed, for_person = @for_person,
+    verify = @verify,
     answered_by_kind = @answered_by_kind, answered_by_id = @answered_by_id, answered_at = @answered_at,
     behalf_user_id = @behalf_user_id, behalf_agent_id = @behalf_agent_id, behalf_kept_at = @behalf_kept_at,
     behalf_reason = @behalf_reason, behalf_session = @behalf_session,
     closed_at = @closed_at, updated_at = @updated_at,
-    title = @title, body = @body, page_bytes = @page_bytes, question_choices = @question_choices, answer = @answer,
-    branch = @branch, lane = @lane,
+    title = @title, body = @body, page_bytes = @page_bytes, attachment_count = @attachment_count,
+    question_choices = @question_choices, answer = @answer,
+    branch = @branch, lane = @lane, git_info = @git_info,
     folded_into = @folded_into, folded_at = @folded_at,
     folded_by_kind = @folded_by_kind, folded_by_id = @folded_by_id,
     closing_note = @closing_note,

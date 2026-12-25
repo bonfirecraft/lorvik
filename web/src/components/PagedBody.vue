@@ -16,6 +16,7 @@ const props = defineProps<{
   hasText: boolean
   load: () => Promise<HTMLPage>
 }>()
+const emit = defineEmits<{ pickChoice: [choice: string] }>()
 
 const page = ref<HTMLPage | null>(null)
 const error = ref<unknown>(null)
@@ -90,7 +91,7 @@ function onKeydown(e: KeyboardEvent): void {
     >
       <ErrorBanner :error="error" :retry="fetchPage" />
       <LoadState :loading="!page && !error" />
-      <PageFrame v-if="page" :html="page.html" :bytes="page.bytes" />
+      <PageFrame v-if="page" :html="page.html" :bytes="page.bytes" @pick-choice="emit('pickChoice', $event)" />
     </div>
     <div
       v-if="hasText"

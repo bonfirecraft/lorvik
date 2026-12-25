@@ -8,11 +8,15 @@ import type {
   AgentRight,
   AgentRequestList,
   AnswerCard,
+  Attachment,
   Card,
   CardBrief,
   ClaimCard,
+  CreateAttachment,
   CreateCard,
   CreateProject,
+  CreatePushSubscription,
+  CreateWebhook,
   FoldCard,
   CreateToken,
   Comment,
@@ -21,6 +25,7 @@ import type {
   Inbox,
   Invite,
   KeepCard,
+  LinkCards,
   LiveClaim,
   Lock,
   Login,
@@ -41,6 +46,10 @@ import type {
   Project,
   ProjectLink,
   ProjectMention,
+  Pulse,
+  PulseWindow,
+  PushSubscriptionItem,
+  PushSubscriptionList,
   ReplyList,
   SearchResult,
   SignInOrg,
@@ -54,7 +63,12 @@ import type {
   UpdateNote,
   UpdateProject,
   UpdateUser,
+  UpdateWebhook,
   User,
+  VAPIDPublicKey,
+  Webhook,
+  WebhookList,
+  WebhookTestResult,
   HistoryQuery,
 } from './types'
 
@@ -359,6 +373,41 @@ export const api = {
   tokens: (cursor?: string) => request<Page<Token>>('GET', '/tokens', { query: { limit: MAX_PAGE, cursor } }),
   createToken: (body: CreateToken) => request<TokenCreated>('POST', '/tokens', { body }),
   revokeToken: (id: string) => request<void>('DELETE', `/tokens/${enc(id)}`),
+
+  linkCards: (slug: string, n: number, body: LinkCards) =>
+    request<Card>('POST', `${cardPath(slug, n)}/links`, { body }),
+
+  uploadAttachment: (slug: string, n: number, body: CreateAttachment) =>
+    request<Attachment>('POST', `${cardPath(slug, n)}/attachments`, { body }),
+  deleteAttachment: (slug: string, n: number, id: string) =>
+    request<void>('DELETE', `${cardPath(slug, n)}/attachments/${enc(id)}`),
+  attachmentBlob: async (slug: string, n: number, id: string): Promise<Blob> => {
+    if (!syncSession()) throw sessionChanged()
+    const token = auth.token
+    const session = auth.session
+    const res = await fetch(apiUrl(`/api/v1${cardPath(slug, n)}/attachments/${enc(id)}`), {
+      method: 'GET',
+      headers: authHeaders(token),
+    })
+    readResponseHeaders(res, token, session)
+    if (res.status === 401 && token !== '') tokenRefused(token)
+    if (!res.ok) throw new ApiError(res.status, await toProblem(res))
+    return res.blob()
+  },
+
+  listWebhooks: () => request<WebhookList>('GET', '/webhooks'),
+  createWebhook: (body: CreateWebhook) => request<Webhook>('POST', '/webhooks', { body }),
+  updateWebhook: (id: string, body: UpdateWebhook) => request<Webhook>('PATCH', `/webhooks/${enc(id)}`, { body }),
+  deleteWebhook: (id: string) => request<void>('DELETE', `/webhooks/${enc(id)}`),
+  testWebhook: (id: string) => request<WebhookTestResult>('POST', `/webhooks/${enc(id)}/test`),
+
+  vapidPublicKey: () => request<VAPIDPublicKey>('GET', '/push/vapid-public-key'),
+  listPushSubscriptions: () => request<PushSubscriptionList>('GET', '/push/subscriptions'),
+  createPushSubscription: (body: CreatePushSubscription) => request<PushSubscriptionItem>('POST', '/push/subscriptions', { body }),
+  deletePushSubscription: (id: string) => request<void>('DELETE', `/push/subscriptions/${enc(id)}`),
+
+  pulse: (project = 'all', window: PulseWindow = '7d') =>
+    request<Pulse>('GET', '/pulse', { query: { project, window } }),
 }
 
 setActorLoader((ids) => api.actors(ids))

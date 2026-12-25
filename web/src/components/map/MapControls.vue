@@ -15,6 +15,7 @@ const LINES = [
   { kind: 'blocks', label: 'Blocks: the arrow points at the blocked card' },
   { kind: 'relates', label: 'Relates to' },
   { kind: 'applies', label: 'Decision applies to' },
+  { kind: 'fixes', label: 'Bug fixes delivered story or card' },
   { kind: 'duplicates', label: 'Duplicates or supersedes' },
   { kind: 'mention', label: 'Note mentions the card' },
 ]

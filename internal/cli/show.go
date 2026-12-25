@@ -116,6 +116,12 @@ func renderCard(p *cmdutil.Printer, c apitypes.Card, origin string) {
 	if c.Lane != "" {
 		meta = append(meta, "lane "+c.Lane)
 	}
+	if c.Verify {
+		meta = append(meta, "verify gate")
+	}
+	if c.AttachmentCount > 0 {
+		meta = append(meta, fmt.Sprintf("attachments %d", c.AttachmentCount))
+	}
 	if c.DropReason != "" {
 		meta = append(meta, "dropped: "+c.DropReason)
 	}
@@ -156,6 +162,36 @@ func renderCard(p *cmdutil.Printer, c apitypes.Card, origin string) {
 	}
 	if c.PageBytes > 0 {
 		pageLine(p, c.PageBytes, cardLink(origin, c.Project, c.Number))
+	}
+	if g := c.Git; g != nil {
+		var parts []string
+		if g.BaseCommit != "" && g.HeadCommit != "" {
+			parts = append(parts, g.BaseCommit+".."+g.HeadCommit)
+		} else if g.HeadCommit != "" {
+			parts = append(parts, g.HeadCommit)
+		}
+		if g.CommitCount > 0 {
+			parts = append(parts, fmt.Sprintf("%d commits", g.CommitCount))
+		}
+		if g.Additions > 0 || g.Deletions > 0 {
+			parts = append(parts, fmt.Sprintf("+%d -%d", g.Additions, g.Deletions))
+		}
+		if len(g.FilesTouched) > 0 {
+			parts = append(parts, fmt.Sprintf("%d files", len(g.FilesTouched)))
+		}
+		if len(parts) > 0 {
+			p.Line("git: %s", strings.Join(parts, "  "))
+		}
+		for _, l := range g.Links {
+			lbl := l.Kind
+			if l.Label != "" {
+				lbl += " " + l.Label
+			}
+			p.Line("link: [%s] %s", lbl, l.URL)
+		}
+	}
+	for _, ov := range c.FileOverlaps {
+		p.Line("overlap: #%d (%s) also touches %s", ov.Card, ov.Status, strings.Join(ov.Files, ", "))
 	}
 	if c.Body != "" {
 		p.Line("")
@@ -297,6 +333,8 @@ func linkLabel(l apitypes.CardLink) string {
 		return "superseded by"
 	case "applies":
 		return "applied by"
+	case "fixes":
+		return "fixed by"
 	}
 	return l.Kind
 }

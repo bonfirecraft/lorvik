@@ -26,4 +26,12 @@ Adapters live in `skills/lorvik/adapters/<harness>/`; each README says how the h
 - Next prompt only: Gemini CLI adds pending events to the human's next message; it never wakes an idle chat.
 - No adapter: Amp, and any harness not listed.
 
-Without an armed wake, before going idle run `lorvik comment N -m "waiting for <what>; no automatic wake: tell me in this chat once it is answered"` on the card that waits, and say the same to the human, so the card never just looks stalled. Where the harness lets one shell command run for a long time, `lorvik inbox --follow --once` blocks until the first event that concerns this chat and then exits; that is waiting, not polling.
+Without an armed wake, before going idle run `lorvik comment N -m "waiting for <what>; no automatic wake: tell me in this chat once it is answered"` on the card that waits, and say the same to the human, so the card never just looks stalled. Where the harness lets one shell command run for a long time, `lorvik wake --timeout 5m` (or `lorvik inbox --follow --once`) blocks on SSE until the first event that concerns this chat and then exits; that is waiting, not polling.
+
+## Desktop and IDE agents (MCP)
+
+Start `lorvik mcp` (or `lorvik mcp --channel` for channel push) as a stdio MCP server exposing 5 lean tools (`board_context`, `card_work`, `card_comment`, `ask_or_decide`, `wait_for_wake`) over one SSE stream:
+
+1. `--channel` pushes SSE wake events to idle sessions via `notifications/claude/channel`.
+2. With MCP Tasks (`tasks/get`, `tasks/list`, `tasks/result`, `tasks/cancel`), `wait_for_wake` runs async without burning turns.
+3. Fallback: `wait_for_wake` emits `notifications/progress` every 25s and returns `{status: "still_waiting"}` on timeout.

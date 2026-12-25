@@ -61,6 +61,14 @@ func New(d Deps) (*Server, error) {
 	if d.Store != nil {
 		svc = NewService(d.Store, d.IDs, d.Now, d.Logger)
 		svc.password = d.Config.AuthPassword
+		svc.publicURL = d.Config.PublicURL
+		svc.vapidPub = d.Config.VAPIDPublicKey
+		svc.vapidPriv = d.Config.VAPIDPrivateKey
+		if d.Config.VAPIDSubject != "" {
+			svc.vapidSubject = d.Config.VAPIDSubject
+		}
+		svc.allowInsecureWebhooks = d.Config.AllowInsecureWebhooks
+		svc.outboundClient = outboundHTTPClient(10*time.Second, d.Config.AllowInsecureWebhooks)
 		trusted, err := d.Config.Proxies()
 		if err != nil {
 			return nil, err
@@ -122,9 +130,17 @@ func (s *Server) Run(ctx context.Context) error {
 	srv, d := s.HTTP, s.d
 	srv.BaseContext = func(net.Listener) context.Context { return ctx }
 
+	var stopNotify context.CancelFunc
 	if s.svc != nil {
 		var wg sync.WaitGroup
 		bgCtx, stopBackground := context.WithCancel(ctx)
+		var notifyCtx context.Context
+		notifyCtx, stopNotify = context.WithCancel(context.Background())
+		s.svc.setNotifyContext(notifyCtx)
+		defer func() {
+			stopNotify()
+			s.svc.notifyWG.Wait()
+		}()
 		defer wg.Wait()
 		defer stopBackground()
 		wg.Go(func() { s.svc.RunSweeper(bgCtx, time.Minute) })

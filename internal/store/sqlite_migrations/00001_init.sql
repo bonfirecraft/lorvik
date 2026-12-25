@@ -194,6 +194,7 @@ CREATE TABLE cards (
     assignee_id      bigint,
     answer_relayed   boolean NOT NULL,            -- a question's answer an agent passed on and no person has confirmed
     for_person       boolean NOT NULL,            -- a question only a person may answer; an agent still relays
+    verify           boolean NOT NULL,            -- a story's verification gate task; waits for all non-verify siblings
     answered_by_kind smallint,
     answered_by_id   bigint,
     answered_at      INTEGER,           -- for a decision, who accepted it and when
@@ -206,6 +207,7 @@ CREATE TABLE cards (
     folded_at        INTEGER,           -- null until folded into the requirements documents
     version          bigint NOT NULL,   -- optimistic concurrency
     page_bytes       integer NOT NULL,            -- size of the card's page in card_pages; 0 when it has none
+    attachment_count integer NOT NULL,            -- number of image attachments in card_attachments; 0 when none
     created_at       INTEGER NOT NULL,
     updated_at       INTEGER NOT NULL,
     title            text NOT NULL,
@@ -218,6 +220,7 @@ CREATE TABLE cards (
     lane             text,                        -- mutual-exclusion tag; one working card per lane
     folded_into      text,                        -- document path the card was folded into; empty string = folded with no document; null until folded
     closing_note     text,                        -- the note given when the card was last done or dropped; null while open
+    git_info         TEXT,                        -- structured git snapshot (bc, hc, cc, add, del, ft, ln); null when unset
     CHECK (assignee_kind IN (1, 2) AND (assignee_kind IS NULL) = (assignee_id IS NULL)),
     CHECK (answered_by_kind IN (1, 2) AND (answered_by_kind IS NULL) = (answered_by_id IS NULL)),
     CHECK (folded_by_kind IN (1, 2) AND (folded_by_kind IS NULL) = (folded_by_id IS NULL))
@@ -299,13 +302,72 @@ CREATE UNIQUE INDEX locks_name_key ON locks (org_id, name);
 CREATE TABLE card_links (
     from_card_id    bigint NOT NULL,
     to_card_id      bigint NOT NULL,
-    kind            smallint NOT NULL,            -- 1 blocks, 2 relates, 3 duplicates, 4 supersedes, 5 applies
+    kind            smallint NOT NULL,            -- 1 blocks, 2 relates, 3 duplicates, 4 supersedes, 5 applies, 6 fixes
     created_by_kind smallint NOT NULL CHECK (created_by_kind IN (1, 2)),
     created_by_id   bigint NOT NULL,
     created_at      INTEGER NOT NULL,
     PRIMARY KEY (from_card_id, to_card_id, kind)
 );
 CREATE INDEX card_links_to_idx ON card_links (to_card_id, kind);
+
+-- Image/screenshot attachments on cards (PNG, JPEG, WebP, GIF, up to 5 MiB).
+-- Kept in a side table so card lists never carry binary blobs.
+CREATE TABLE card_attachments (
+    id              bigint NOT NULL PRIMARY KEY,
+    org_id          bigint NOT NULL,
+    project_id      bigint NOT NULL,
+    card_id         bigint NOT NULL,
+    created_by_kind smallint NOT NULL CHECK (created_by_kind IN (1, 2)),
+    created_by_id   bigint NOT NULL,
+    byte_size       integer NOT NULL,
+    created_at      INTEGER NOT NULL,
+    file_name       text NOT NULL,
+    mime_type       text NOT NULL,
+    data            BLOB NOT NULL
+);
+CREATE INDEX card_attachments_card_idx ON card_attachments (card_id, id);
+
+-- Outbound webhooks configured by org admins for human notifications or integrations.
+CREATE TABLE webhooks (
+    id            bigint NOT NULL PRIMARY KEY,
+    org_id        bigint NOT NULL,
+    project_id    bigint,                         -- null: all projects in the org
+    created_by_id bigint NOT NULL,                -- user id
+    preset        smallint NOT NULL,              -- 1 generic, 2 slack, 3 discord, 4 telegram, 5 ntfy, 6 custom
+    status        smallint NOT NULL,              -- 10 active, -5 paused, -10 deleted
+    failure_count integer NOT NULL,
+    last_status   integer NOT NULL,
+    last_fired_at INTEGER,
+    created_at    INTEGER NOT NULL,
+    updated_at    INTEGER NOT NULL,
+    name          text NOT NULL,
+    url           text NOT NULL,
+    secret        text NOT NULL,                  -- HMAC-SHA256 signing key
+    events        TEXT NOT NULL,                  -- JSON array of trigger names, e.g. question.asked, decision.proposed, *
+    template      text NOT NULL,                  -- Go text/template when preset = custom; empty otherwise
+    last_error    text
+);
+CREATE INDEX webhooks_org_idx ON webhooks (org_id) WHERE status > 0;
+
+-- Persistent server-level cryptographic keys (e.g. auto-generated VAPID P-256 keypair).
+CREATE TABLE server_keys (
+    name        text NOT NULL PRIMARY KEY,
+    public_key  text NOT NULL,
+    private_key text NOT NULL,
+    created_at  INTEGER NOT NULL
+);
+
+-- Browser Web Push subscriptions (RFC 8291/8292) per signed-in person and org.
+CREATE TABLE push_subscriptions (
+    id         bigint NOT NULL PRIMARY KEY,
+    org_id     bigint NOT NULL,
+    user_id    bigint NOT NULL,
+    created_at INTEGER NOT NULL,
+    endpoint   text NOT NULL,
+    p256dh     text NOT NULL,
+    auth       text NOT NULL
+);
+CREATE INDEX push_subscriptions_org_user_idx ON push_subscriptions (org_id, user_id);
 
 -- Append-only. The id carries the time; (card_id, id DESC) gives the latest.
 CREATE TABLE comments (
@@ -426,7 +488,7 @@ CREATE TABLE events (
     actor_kind     smallint NOT NULL CHECK (actor_kind IN (1, 2)),
     actor_id       bigint NOT NULL,
     actor_session  text NOT NULL,                 -- the request's session label; empty when the client sent none
-    subject_type   smallint NOT NULL,             -- 1 card, 3 note, 4 project, 5 agent, 6 membership, 7 token, 8 lock
+    subject_type   smallint NOT NULL,             -- 1 card, 3 note, 4 project, 5 agent, 6 membership, 7 token, 8 lock, 9 webhook
     subject_id     bigint NOT NULL,
     subject_number bigint NOT NULL,
     payload        TEXT,
@@ -511,6 +573,10 @@ DROP TABLE notes_fts;
 DROP TABLE cards_fts;
 DROP TABLE events;
 DROP TABLE refs;
+DROP TABLE push_subscriptions;
+DROP TABLE server_keys;
+DROP TABLE webhooks;
+DROP TABLE card_attachments;
 DROP TABLE card_revisions;
 DROP TABLE note_revisions;
 DROP TABLE note_pages;

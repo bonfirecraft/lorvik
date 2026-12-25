@@ -12,6 +12,9 @@ func newEdit(a *app) *cobra.Command {
 	var (
 		title, body, priority, assignee, branch, lane, pageFile string
 		parent                                                  int64
+		links                                                   []string
+		clearGit                                                bool
+		verify                                                  bool
 	)
 	cmd := &cobra.Command{
 		Use:   "edit <number>",
@@ -76,8 +79,21 @@ Examples:
 			if fl.Changed("lane") {
 				in.Lane = &lane
 			}
-			if in.Title == nil && in.Body == nil && in.Priority == nil && in.Parent == nil && in.Branch == nil && in.Lane == nil && in.Page == nil && !fl.Changed("assignee") {
-				return cmdutil.Usagef("nothing to change: pass --title, --body, --priority, --parent, --assignee, --branch, --lane or --page-file")
+			if fl.Changed("verify") {
+				in.Verify = &verify
+			}
+			extLinks, err := parseExternalLinks(links)
+			if err != nil {
+				return err
+			}
+			if clearGit && len(extLinks) > 0 {
+				return cmdutil.Usagef("--clear-git and --link cannot be combined")
+			}
+			if clearGit {
+				in.Git = &apitypes.GitInfo{}
+			}
+			if in.Title == nil && in.Body == nil && in.Priority == nil && in.Parent == nil && in.Branch == nil && in.Lane == nil && in.Page == nil && in.Verify == nil && in.Git == nil && len(extLinks) == 0 && !fl.Changed("assignee") {
+				return cmdutil.Usagef("nothing to change: pass --title, --body, --priority, --parent, --assignee, --branch, --lane, --page-file, --verify, --link or --clear-git")
 			}
 			return a.mutateCard(cmd.Context(), n, func(c *client.Client, slug string, cur apitypes.Card) (apitypes.Card, error) {
 				if fl.Changed("assignee") {
@@ -86,6 +102,9 @@ Examples:
 						return apitypes.Card{}, err
 					}
 					in.Assignee = &act
+				}
+				if len(extLinks) > 0 {
+					in.Git = mergeGitLinks(cur.Git, extLinks)
 				}
 				in.Version = cur.Version
 				return c.UpdateCard(cmd.Context(), slug, n, in)
@@ -101,5 +120,8 @@ Examples:
 	f.StringVar(&assignee, "assignee", "", "Assignee: actor id, user:<id> or agent:<id>; empty clears")
 	f.StringVar(&branch, "branch", "", "Git branch the work is on; empty clears")
 	f.StringVar(&lane, "lane", "", "Lane tag; empty clears")
+	f.BoolVar(&verify, "verify", false, "Mark or unmark as the story's verification gate task")
+	f.StringArrayVar(&links, "link", nil, "Attach an external link (kind=url or kind=url|label; repeatable)")
+	f.BoolVar(&clearGit, "clear-git", false, "Clear stored git metadata and external links")
 	return cmd
 }

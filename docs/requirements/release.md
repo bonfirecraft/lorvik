@@ -62,6 +62,9 @@ Configuration is by environment variable, read by `internal/config` (prefix `LOR
 | `LORVIK_PUBLIC_URL` | derived per request | externally visible base URL, for OAuth redirects and the cookies' Secure flag; with GitHub sign-in on and no value the server logs a warning at start; an https value also turns on `Strict-Transport-Security` |
 | `LORVIK_TRUSTED_PROXIES` | none | comma-separated IP addresses or CIDR ranges of the reverse proxies in front of the server. Set it when there is one: the sign-in limits then count each client by the address the proxy reports in `X-Forwarded-For`; without it every client behind the proxy shares one allowance, and the server logs one warning when it sees the header from an unlisted peer. A range covering every address is refused (`docs/requirements/login.md` 2.1a) |
 | `LORVIK_BOOTSTRAP_PASSWORD` | none | read only by `lorvikd admin bootstrap`, not by `serve` |
+| `LORVIK_VAPID_PUBLIC_KEY`, `LORVIK_VAPID_PRIVATE_KEY` | auto-generated | optional VAPID P-256 keypair for browser Web Push (RFC 8292); generated on first use and persisted in `server_keys` when unset |
+| `LORVIK_VAPID_SUBJECT` | `mailto:admin@lorvik.local` | VAPID `sub` contact URI sent to push services |
+| `LORVIK_ALLOW_INSECURE_WEBHOOKS` | `false` | allow outbound webhooks to loopback/private network addresses (for local development or internal self-hosted networks) |
 
 Liveness: `GET /api/v1/healthz` answers 200 with `{"status","version","database"}`. `/healthz` without the prefix is served by the dashboard fallback and always answers 200, so it is not a health check.
 

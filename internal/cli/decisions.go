@@ -87,9 +87,9 @@ func oneLine(body string) string {
 
 func newDecide(a *app) *cobra.Command {
 	var (
-		decision, ctxText, consequences string
-		parent, supersedes              int64
-		proposed                        bool
+		decision, ctxText, consequences, pageFile string
+		parent, supersedes                        int64
+		proposed                                  bool
 	)
 	cmd := &cobra.Command{
 		Use:   "decide <title> -m <decision>",
@@ -97,6 +97,7 @@ func newDecide(a *app) *cobra.Command {
 		Long: `Create a decision card and print its line. The body is the sections
 ## Context, ## Decision and ## Consequences; -m is the decision text and is
 required, --context and --consequences are optional and left out when empty.
+--page-file PATH attaches an HTML page (- reads stdin); not with '-m -'.
 
 An agent's decision is proposed (ready) and a human reviewer accepts it with
 'lorvik decisions accept'. A human caller records it as accepted (done) at
@@ -113,6 +114,9 @@ Examples:
 			if strings.TrimSpace(decision) == "" {
 				return cmdutil.Usagef("-m is required: the decision itself, in a sentence or two")
 			}
+			if decision == "-" && pageFile == "-" {
+				return cmdutil.Usagef("-m - and --page-file - both read stdin; give one of them a file or text")
+			}
 			text, err := a.readBody(decision)
 			if err != nil {
 				return err
@@ -121,6 +125,13 @@ Examples:
 				Kind:  "decision",
 				Title: joinArgs(args),
 				Body:  decisionBody{Context: ctxText, Decision: text, Consequences: consequences}.render(),
+			}
+			if pageFile != "" {
+				page, err := a.readPageFile(pageFile)
+				if err != nil {
+					return err
+				}
+				in.Page = page
 			}
 			if cmd.Flags().Changed("parent") {
 				in.Parent = &parent
@@ -153,6 +164,7 @@ Examples:
 	f.StringVarP(&decision, "message", "m", "", "The decision (required; - reads stdin)")
 	f.StringVar(&ctxText, "context", "", "What is being decided and what constrains it")
 	f.StringVar(&consequences, "consequences", "", "What gets easier, harder or given up")
+	f.StringVar(&pageFile, "page-file", "", "HTML page for the decision from a file (- reads stdin)")
 	f.Int64Var(&parent, "parent", 0, "Parent story number")
 	f.Int64Var(&supersedes, "supersedes", 0, "Accepted decision number this one replaces")
 	f.BoolVar(&proposed, "proposed", false, "Leave it proposed for a reviewer even when a human records it")
@@ -321,16 +333,17 @@ func newDecisionMove(a *app, verb, short, long, status, reason string) *cobra.Co
 }
 
 func newDecisionsEdit(a *app) *cobra.Command {
-	var title, ctxText, decision, consequences string
+	var title, ctxText, decision, consequences, pageFile string
 	cmd := &cobra.Command{
 		Use:   "edit <number>",
-		Short: "Edit a proposed decision's title or sections",
-		Long: `Change the title or the Context, Decision and Consequences sections of a
-decision; sections you do not pass are kept. Only the proposer or a reviewer
-may edit, and only while the decision is proposed: accepted or dropped text is
-frozen (exit 4; record a new decision with 'decide --supersedes N'). The old
-text stays in 'lorvik history N'. A body that is not in the three sections is
-refused; replace it with 'lorvik edit N -b'.
+		Short: "Edit a proposed decision's title, sections or page",
+		Long: `Change the title, the Context, Decision and Consequences sections, or the
+HTML page of a decision; fields you do not pass are kept. Only the proposer or
+a reviewer may edit, and only while the decision is proposed: accepted or
+dropped text is frozen (exit 4; record a new decision with 'decide --supersedes
+N'). The old text stays in 'lorvik history N'. A body that is not in the three
+sections is refused; replace it with 'lorvik edit N -b'. --page-file PATH sets
+the HTML page (- reads stdin); --page-file "" removes it.
 
 Example:
   lorvik decisions edit 8 --consequences "No driver portability."`,
@@ -342,14 +355,24 @@ Example:
 			}
 			fl := cmd.Flags()
 			sections := fl.Changed("context") || fl.Changed("decision") || fl.Changed("consequences")
-			if !sections && !fl.Changed("title") {
-				return cmdutil.Usagef("nothing to change: pass --title, --context, --decision or --consequences")
+			if !sections && !fl.Changed("title") && !fl.Changed("page-file") {
+				return cmdutil.Usagef("nothing to change: pass --title, --context, --decision, --consequences or --page-file")
+			}
+			var pageVal *string
+			if fl.Changed("page-file") {
+				page := ""
+				if pageFile != "" {
+					if page, err = a.readPageFile(pageFile); err != nil {
+						return err
+					}
+				}
+				pageVal = &page
 			}
 			return a.mutateCard(cmd.Context(), n, func(c *client.Client, slug string, cur apitypes.Card) (apitypes.Card, error) {
 				if err := wantKind(cur, "decision"); err != nil {
 					return apitypes.Card{}, err
 				}
-				in := apitypes.UpdateCard{Version: cur.Version}
+				in := apitypes.UpdateCard{Version: cur.Version, Page: pageVal}
 				if fl.Changed("title") {
 					in.Title = &title
 				}
@@ -379,6 +402,7 @@ Example:
 	f.StringVar(&ctxText, "context", "", "New Context section; empty removes it")
 	f.StringVar(&decision, "decision", "", "New Decision section; empty removes it")
 	f.StringVar(&consequences, "consequences", "", "New Consequences section; empty removes it")
+	f.StringVar(&pageFile, "page-file", "", "HTML page from a file (- reads stdin); empty removes it")
 	return cmd
 }
 

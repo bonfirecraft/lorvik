@@ -30,7 +30,7 @@ func (s *Service) MarkCardSeen(ctx context.Context, slug string, number int64) e
 	if err != nil {
 		return err
 	}
-	return s.store.WithTx(ctx, func(tx Store) error {
+	return s.withTx(ctx, func(tx Store) error {
 		_, _, c, lerr := s.loadCardAlone(ctx, tx, p, slug, number)
 		if lerr != nil {
 			return lerr
@@ -55,7 +55,7 @@ func (s *Service) MarkRepliesSeen(ctx context.Context, slug string) error {
 	if err != nil {
 		return err
 	}
-	return s.store.WithTx(ctx, func(tx Store) error {
+	return s.withTx(ctx, func(tx Store) error {
 		var before domain.ID
 		for {
 			rs, remaining, err := tx.ListReplies(ctx, p.Actor, proj.ID, before, markRepliesPage)

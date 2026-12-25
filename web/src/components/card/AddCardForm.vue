@@ -20,6 +20,7 @@ const priority = ref<Priority>('normal')
 const body = ref('')
 const project = ref(props.slug)
 const parent = ref('')
+const verify = ref(false)
 const stories = ref<CardBrief[]>([])
 const { busy, error, run } = useAction()
 
@@ -27,6 +28,7 @@ const targetSlug = computed(() => (props.pickProject ? project.value : props.slu
 const activeProjects = computed(() => projects.list.filter((p) => p.status === 'active'))
 // A story is top level, so it never picks a parent.
 const canPickParent = computed(() => kind.value !== 'story')
+const canVerify = computed(() => kind.value === 'task' && !!parent.value)
 
 // Only open stories can take a child; a closed story refuses new children.
 const storyReads = newestOnly()
@@ -69,12 +71,14 @@ async function submit(): Promise<void> {
       parent: canPickParent.value && parent.value ? Number(parent.value) : undefined,
       priority: priority.value,
       status: 'ready',
+      verify: canVerify.value && verify.value ? true : undefined,
     }
     const card = await api.createCard(slug, draft, keyFor(JSON.stringify([slug, draft])))
     attempt = { draft: '', key: '' }
     title.value = ''
     body.value = ''
     parent.value = ''
+    verify.value = false
     emit('created', card)
   })
 }
@@ -110,6 +114,10 @@ const onBodyKeydown = sendOnModEnter(() => canSubmit.value, () => void submit())
       <option value="">No parent story</option>
       <option v-for="s in stories" :key="s.number" :value="String(s.number)">S#{{ s.number }} {{ s.title }}</option>
     </select>
+    <label v-if="canVerify" class="flex items-center gap-2 text-sm text-muted">
+      <input v-model="verify" type="checkbox" :disabled="busy" />
+      <span>Story verification gate (waits automatically until sibling tasks close)</span>
+    </label>
     <textarea v-model="body" class="field" rows="12" placeholder="Body (optional)" aria-label="Body" aria-describedby="add-card-body-hint" :readonly="busy" @keydown="onBodyKeydown"></textarea>
     <MarkdownHint id="add-card-body-hint">Ctrl+Enter adds.</MarkdownHint>
     <ErrorBanner :error="error" />

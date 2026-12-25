@@ -57,7 +57,7 @@ func (s *Service) PutAgentSessionGrant(ctx context.Context, id domain.ID, label,
 		return apitypes.Agent{}, invalidField("ends_at", "must be in the future")
 	}
 	var out apitypes.Agent
-	err = s.store.WithTx(ctx, func(tx Store) error {
+	err = s.withTx(ctx, func(tx Store) error {
 		agent, err := s.sessionAgent(ctx, tx, p, id)
 		if err != nil {
 			return err
@@ -117,7 +117,7 @@ func (s *Service) DeleteAgentSessionGrant(ctx context.Context, id domain.ID, lab
 	if err := baseLabel(label); err != nil {
 		return err
 	}
-	return s.store.WithTx(ctx, func(tx Store) error {
+	return s.withTx(ctx, func(tx Store) error {
 		agent, err := s.sessionAgent(ctx, tx, p, id)
 		if err != nil {
 			return err

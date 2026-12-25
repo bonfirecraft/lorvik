@@ -54,9 +54,9 @@ func (s *Service) signInGitHub(ctx context.Context, prof githubProfile, ask sign
 		res, err = s.settle(ctx, tx, u, org, ask, now)
 		return err
 	}
-	err := s.store.WithTx(ctx, decide)
+	err := s.withTx(ctx, decide)
 	if identityRace(err) {
-		err = s.store.WithTx(ctx, decide)
+		err = s.withTx(ctx, decide)
 	}
 	if err != nil {
 		return signInResult{}, err
@@ -210,9 +210,9 @@ func (s *Service) linkGitHub(ctx context.Context, by pendingLink, prof githubPro
 		}
 		return nil
 	}
-	err = s.store.WithTx(ctx, link)
+	err = s.withTx(ctx, link)
 	if identityRace(err) {
-		err = s.store.WithTx(ctx, link)
+		err = s.withTx(ctx, link)
 	}
 	return outcome, err
 }
@@ -232,7 +232,7 @@ func (s *Service) UnlinkGitHub(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	return s.store.WithTx(ctx, func(tx Store) error {
+	return s.withTx(ctx, func(tx Store) error {
 		ids, err := tx.ListIdentities(ctx, p.Actor.ID)
 		if err != nil {
 			return fmt.Errorf("load identities: %w", err)
@@ -354,9 +354,9 @@ func (s *Service) Invite(ctx context.Context, in apitypes.Invite) (apitypes.Memb
 		return s.emitP(ctx, tx, p, nil, domain.EventMembershipInvited, membershipSubject(u.ID),
 			map[string]any{"actor": toActor(u.Ref()), "role": role.String(), "login": prof.Login})
 	}
-	err = s.store.WithTx(ctx, invite)
+	err = s.withTx(ctx, invite)
 	if identityRace(err) {
-		err = s.store.WithTx(ctx, invite)
+		err = s.withTx(ctx, invite)
 	}
 	if err != nil {
 		return apitypes.Membership{}, err

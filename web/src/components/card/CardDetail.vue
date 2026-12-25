@@ -6,10 +6,12 @@ import KindBadge from '../KindBadge.vue'
 import AnswerForm from './AnswerForm.vue'
 import BehalfNote from './BehalfNote.vue'
 import CardBody from './CardBody.vue'
+import CardAttachments from './CardAttachments.vue'
 import CardEditForm from './CardEditForm.vue'
 import CardComments from './CardComments.vue'
 import CardHistory from './CardHistory.vue'
 import CardRef from './CardRef.vue'
+import GitChips from './GitChips.vue'
 import ErrorBanner from '../ErrorBanner.vue'
 import ForPersonBadge from '../ForPersonBadge.vue'
 import ForPersonClear from './ForPersonClear.vue'
@@ -44,7 +46,13 @@ const card = ref<Card | null>(null)
 const editing = ref(false)
 const error = ref<unknown>(null)
 const storyTitle = ref('')
+const pickedChoice = ref<{ choice: string; seq: number } | null>(null)
+let pickSeq = 0
 const { busy: claimBusy, error: claimError, run: runClaim } = useAction()
+
+function onPickChoice(choice: string): void {
+  pickedChoice.value = { choice, seq: ++pickSeq }
+}
 
 const num = computed(() => Number(props.number))
 const unanswered = computed(() => card.value?.kind === 'question' && !card.value.question?.answer)
@@ -177,6 +185,8 @@ function linkLabel(l: CardLink): string {
       return out ? 'supersedes' : 'superseded by'
     case 'applies':
       return out ? 'applies to' : 'applied by'
+    case 'fixes':
+      return out ? 'fixes' : 'fixed by'
     default:
       return 'relates to'
   }
@@ -196,6 +206,7 @@ watch([() => props.slug, () => props.number, () => route.query[BARE_FLAG] === '1
   card.value = null
   storyTitle.value = ''
   editing.value = false
+  pickedChoice.value = null
   void load()
 })
 </script>
@@ -222,6 +233,7 @@ watch([() => props.slug, () => props.number, () => route.query[BARE_FLAG] === '1
             <span v-if="card.drop_reason" class="badge badge-st-dropped">{{ card.drop_reason }}</span>
           </template>
           <KindBadge v-if="card.kind !== 'task'" :kind="card.kind" />
+          <span v-if="card.verify" class="badge">verify gate</span>
           <ForPersonBadge v-if="card.for_person" />
           <PriorityBadge v-if="card.priority !== 'normal'" :priority="card.priority" />
         </div>
@@ -279,19 +291,20 @@ watch([() => props.slug, () => props.number, () => route.query[BARE_FLAG] === '1
           <span :title="`version ${card.version}`">last activity <TimeAgo :at="lastActivity" /></span>
         </div>
         <CardEditForm v-if="editing" :card="card" @changed="load" @close="editing = false" />
+        <GitChips :slug="slug" :git="card.git" :overlaps="card.file_overlaps" />
       </header>
 
       <TransitionBar :card="card" @changed="load" />
 
-      <StoryBody v-if="isStory" :card="card">
-        <CardBody v-if="card.page_bytes" :card="card" />
+      <StoryBody v-if="isStory" :card="card" @changed="load">
+        <CardBody v-if="card.page_bytes" :card="card" @pick-choice="onPickChoice" />
       </StoryBody>
-      <CardBody v-if="!isStory || !card.page_bytes" :card="card" />
+      <CardBody v-if="!isStory || !card.page_bytes" :card="card" @pick-choice="onPickChoice" />
 
       <CardHistory :slug="slug" :number="card.number" :version="card.version" />
 
       <ForPersonClear v-if="unanswered && card.for_person && canAnswer" :card="card" @changed="load" />
-      <AnswerForm v-if="unanswered && canAnswer" :card="card" @changed="load" />
+      <AnswerForm v-if="unanswered && canAnswer" :card="card" :picked="pickedChoice" @changed="load" />
       <p v-else-if="unanswered" class="state">Waiting for a reviewer to answer this question.</p>
       <BehalfNote v-else-if="card.behalf" :card="card" :behalf="card.behalf" :can-answer="canAnswer" @changed="load" />
       <RelayedAnswer v-else-if="card.relayed" :card="card" :can-answer="canAnswer" @changed="load" />
@@ -326,6 +339,8 @@ watch([() => props.slug, () => props.number, () => route.query[BARE_FLAG] === '1
           />
         </ul>
       </section>
+
+      <CardAttachments :slug="slug" :number="card.number" :attachments="card.attachments" @changed="load" />
 
       <CardComments :slug="slug" :number="card.number" />
 

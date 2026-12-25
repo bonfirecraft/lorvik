@@ -31,7 +31,7 @@ func (s *Service) mutateCard(ctx context.Context, slug string, number int64, alo
 		return apitypes.Card{}, err
 	}
 	var out domain.Card
-	err = s.store.WithTx(ctx, func(tx Store) error {
+	err = s.withTx(ctx, func(tx Store) error {
 		load := s.loadCardLocked
 		if alone {
 			load = s.loadCardAlone
@@ -92,10 +92,27 @@ func (s *Service) claimFor(ctx context.Context, tx Store, p Principal, a access,
 }
 
 // requireUnblocked is the 409 for starting a card that an open card still
-// blocks. Claiming and moving a card to working both start work, and both ask.
+// blocks, or a story verification gate whose non-verify siblings are still open.
+// Claiming and moving a card to working both start work, and both ask.
 // The refusal names the blocker only when the caller may see its project; a
 // private card can block a global one.
 func (s *Service) requireUnblocked(ctx context.Context, tx Store, p Principal, c domain.Card) error {
+	if c.Verify && c.ParentID != nil {
+		children, err := tx.ListChildren(ctx, *c.ParentID)
+		if err != nil {
+			return fmt.Errorf("list story siblings: %w", err)
+		}
+		var openSibs []domain.Card
+		for _, ch := range children {
+			if ch.ID != c.ID && !ch.Verify && ch.Status.Open() {
+				openSibs = append(openSibs, ch)
+			}
+		}
+		if len(openSibs) > 0 {
+			return withHint(fmt.Errorf("%w: verification gate #%d waits for open siblings: %s", domain.ErrInvalidTransition, c.Number, numbers(openSibs)),
+				"finish or drop the remaining story tasks before starting the verification gate")
+		}
+	}
 	blockers, err := tx.ListBlockers(ctx, c.ID)
 	if err != nil {
 		return fmt.Errorf("list blockers: %w", err)
@@ -656,7 +673,7 @@ func (s *Service) Transition(ctx context.Context, slug string, number int64, in 
 			return err
 		}
 		if c.Status.Terminal() && to == domain.StatusReady {
-			if err := s.checkReopen(ctx, tx, *c); err != nil {
+			if err := s.checkReopen(ctx, tx, p, a, *c); err != nil {
 				return err
 			}
 		}
@@ -710,11 +727,23 @@ func (s *Service) Transition(ctx context.Context, slug string, number int64, in 
 		if behalf != nil {
 			c.Behalf = behalf
 		}
+		if in.Git != nil {
+			c.Git = fromGitInfo(in.Git)
+			if err := c.Validate(); err != nil {
+				return err
+			}
+		}
+		reopeningStory := c.Kind == domain.KindStory && from.Terminal() && to == domain.StatusReady
 		updated, err := updateCard(ctx, tx, *c, in.Version)
 		if err != nil {
 			return err
 		}
 		*c = updated
+		if reopeningStory {
+			if err := s.unfoldChildren(ctx, tx, updated.ID, now); err != nil {
+				return err
+			}
+		}
 		if plan.close {
 			if err := s.foldChildren(ctx, tx, plan.children, *updated.Fold); err != nil {
 				return err
@@ -773,12 +802,14 @@ func (s *Service) Transition(ctx context.Context, slug string, number int64, in 
 	})
 }
 
-// checkReopen refuses to reopen a card of a closed story, and a closed story
-// itself: closed is closed.
-func (s *Service) checkReopen(ctx context.Context, tx Store, c domain.Card) error {
+// checkReopen allows human reviewers to reopen a closed story (escape hatch),
+// while keeping agents out and preventing reopening a child of a closed story.
+func (s *Service) checkReopen(ctx context.Context, tx Store, p Principal, a access, c domain.Card) error {
 	if c.Kind == domain.KindStory {
-		return withHint(fmt.Errorf("%w: story #%d is %s and cannot be reopened", domain.ErrInvalidTransition, c.Number, c.Status),
-			"closed is closed: start a new story and link it with relates")
+		if err := requireHuman(p); err != nil {
+			return err
+		}
+		return a.require(p, domain.PermCardTriage)
 	}
 	if c.ParentID == nil {
 		return nil
@@ -789,7 +820,41 @@ func (s *Service) checkReopen(ctx context.Context, tx Store, c domain.Card) erro
 	}
 	if story.Status.Terminal() {
 		return conflict(fmt.Sprintf("story #%d is closed, so #%d stays %s", story.Number, c.Number, c.Status),
-			"closed is closed: start a new story and link it with relates")
+			"reopen the story first, or file a bug linked with `fixes`")
+	}
+	if c.Verify {
+		return ensureSingleOpenVerify(ctx, tx, *c.ParentID, c.ID)
+	}
+	return nil
+}
+
+// unfoldChildren clears the fold stamp on a reopened story's children.
+func (s *Service) unfoldChildren(ctx context.Context, tx Store, storyID domain.ID, now time.Time) error {
+	children, err := tx.ListChildren(ctx, storyID)
+	if err != nil {
+		return fmt.Errorf("list children of reopened story: %w", err)
+	}
+	var ids []domain.ID
+	for _, ch := range children {
+		if ch.Fold != nil {
+			ids = append(ids, ch.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	locked, err := lockCards(ctx, tx, ids...)
+	if err != nil {
+		return err
+	}
+	slices.Sort(ids)
+	for _, id := range slices.Compact(ids) {
+		ch := locked[id]
+		ch.Fold = nil
+		ch.UpdatedAt = now
+		if _, err := updateCard(ctx, tx, ch, ch.Version); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -1032,7 +1097,7 @@ func (s *Service) Answer(ctx context.Context, slug string, number int64, in apit
 	}
 	var out domain.Card
 	var loc string
-	err = s.store.WithTx(ctx, func(tx Store) error {
+	err = s.withTx(ctx, func(tx Store) error {
 		proj, a, c, lerr := s.loadCardLocked(ctx, tx, p, slug, number)
 		if lerr != nil {
 			return lerr
@@ -1342,7 +1407,7 @@ func (s *Service) decideFromAnswer(ctx context.Context, tx Store, p Principal, p
 
 // crossLinkable are the link kinds allowed between the global project and
 // another project.
-var crossLinkable = []domain.CardLinkKind{domain.LinkBlocks, domain.LinkRelates, domain.LinkApplies}
+var crossLinkable = []domain.CardLinkKind{domain.LinkBlocks, domain.LinkRelates, domain.LinkApplies, domain.LinkFixes}
 
 // linkTarget resolves the card a link points at: in the named project (the
 // caller must see it) or in the source's own. Between two projects one must
@@ -1384,7 +1449,7 @@ func (s *Service) LinkCards(ctx context.Context, slug string, number int64, in a
 		return apitypes.Card{}, err
 	}
 	var out domain.Card
-	err = s.store.WithTx(ctx, func(tx Store) error {
+	err = s.withTx(ctx, func(tx Store) error {
 		proj, a, c, lerr := s.loadCardLocked(ctx, tx, p, slug, number)
 		if lerr != nil {
 			return lerr
@@ -1449,7 +1514,7 @@ func (s *Service) UnlinkCards(ctx context.Context, slug string, number int64, ki
 	if err != nil {
 		return err
 	}
-	return s.store.WithTx(ctx, func(tx Store) error {
+	return s.withTx(ctx, func(tx Store) error {
 		proj, a, c, lerr := s.loadCardLocked(ctx, tx, p, slug, number)
 		if lerr != nil {
 			return lerr

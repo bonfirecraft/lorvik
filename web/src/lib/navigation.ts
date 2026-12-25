@@ -19,6 +19,7 @@ export const sections: NavSection[] = [
   { name: 'stories', label: 'Stories', names: ['stories'], bar: true, keys: 'g s' },
   { name: 'notes', label: 'Notes', names: ['notes', 'note', 'note-edit'], bar: true, keys: 'g n' },
   { name: 'activity', label: 'Activity', names: ['activity'], project: true, bar: true, keys: 'g a' },
+  { name: 'pulse', label: 'Pulse', names: ['pulse'], bar: true, keys: 'g u' },
   { name: 'inbox', label: 'Inbox', names: ['inbox'], bar: false, keys: 'g i' },
   { name: 'projects', label: 'Projects', names: ['projects'], bar: true, keys: 'g p' },
   { name: 'admin', label: 'Access', names: ['admin'], bar: true },

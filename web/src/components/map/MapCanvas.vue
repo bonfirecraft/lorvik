@@ -140,6 +140,8 @@ const grid = computed(() => {
 .map-edge-relates .map-edge-line { stroke: currentColor; stroke-width: 1.3; stroke-dasharray: 7 5; opacity: 0.7; }
 .map-edge-applies { color: var(--color-question); }
 .map-edge-applies .map-edge-line { stroke: currentColor; stroke-width: 2; stroke-dasharray: 0.1 5; }
+.map-edge-fixes { color: var(--color-danger); }
+.map-edge-fixes .map-edge-line { stroke: currentColor; stroke-width: 1.6; stroke-dasharray: 5 3; }
 .map-edge-duplicates, .map-edge-supersedes { color: var(--color-st-dropped); }
 .map-edge-duplicates .map-edge-line, .map-edge-supersedes .map-edge-line { stroke: currentColor; stroke-width: 1.2; stroke-dasharray: 3 3; }
 .map-edge-mention { color: var(--color-accent); }

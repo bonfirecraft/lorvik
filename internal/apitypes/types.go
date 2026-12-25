@@ -369,13 +369,57 @@ type Question struct {
 
 // CardLink is an edge from this card to another.
 type CardLink struct {
-	Kind    string `json:"kind" enum:"blocks,relates,duplicates,supersedes,applies"`
+	Kind    string `json:"kind" enum:"blocks,relates,duplicates,supersedes,applies,fixes"`
 	Project string `json:"project,omitempty" doc:"slug of the other card's project when it is not this card's"`
 	Number  int64  `json:"number"`
 	Title   string `json:"title"`
 	Status  string `json:"status"`
 	// Direction is "out" when this card is the source, "in" when it is the target.
 	Direction string `json:"direction" enum:"in,out"`
+}
+
+// ExternalLink is a forge-agnostic URL attached to a card's Git metadata.
+type ExternalLink struct {
+	Kind  string `json:"kind" enum:"review,commit,ci,preview,other"`
+	URL   string `json:"url"`
+	Label string `json:"label,omitempty"`
+}
+
+// GitInfo holds forge-agnostic local Git metadata captured on a card.
+type GitInfo struct {
+	BaseCommit   string         `json:"base_commit,omitempty"`
+	HeadCommit   string         `json:"head_commit,omitempty"`
+	CommitCount  int            `json:"commit_count,omitempty"`
+	Additions    int            `json:"additions,omitempty"`
+	Deletions    int            `json:"deletions,omitempty"`
+	FilesTouched []string       `json:"files_touched,omitempty"`
+	Links        []ExternalLink `json:"links,omitempty"`
+}
+
+// FileOverlap names another open card in the project whose git files overlap
+// with this card's files_touched.
+type FileOverlap struct {
+	Card   int64    `json:"card"`
+	Title  string   `json:"title"`
+	Status string   `json:"status"`
+	Files  []string `json:"files"`
+}
+
+// Attachment is an image or screenshot attached to a card.
+type Attachment struct {
+	ID        string    `json:"id"`
+	Card      int64     `json:"card"`
+	FileName  string    `json:"file_name"`
+	MimeType  string    `json:"mime_type"`
+	ByteSize  int       `json:"byte_size"`
+	CreatedBy Actor     `json:"created_by"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// CreateAttachment is the body of POST /projects/{slug}/cards/{number}/attachments.
+type CreateAttachment struct {
+	FileName   string `json:"file_name" minLength:"1" maxLength:"200"`
+	DataBase64 string `json:"data_base64" minLength:"1"`
 }
 
 // CardDecision is what a decision card adds. Supersedes and SupersededBy are
@@ -431,9 +475,12 @@ type Card struct {
 	ClosingNote string `json:"closing_note,omitempty"`
 	// PageBytes is the size of the card's HTML page; the page itself is read
 	// with GET /projects/{slug}/cards/{n}/page.
-	PageBytes int  `json:"page_bytes,omitempty"`
-	Relayed   bool `json:"relayed,omitempty" doc:"a question whose answer an agent relayed"`
-	ForPerson bool `json:"for_person,omitempty" doc:"a question only a person may answer"`
+	PageBytes       int      `json:"page_bytes,omitempty"`
+	Verify          bool     `json:"verify,omitempty" doc:"story verification gate task; waits for all non-verify siblings to close"`
+	AttachmentCount int      `json:"attachment_count,omitempty" doc:"number of image attachments on this card"`
+	Git             *GitInfo `json:"git,omitempty" doc:"forge-agnostic git metadata posted by the CLI or agent"`
+	Relayed         bool     `json:"relayed,omitempty" doc:"a question whose answer an agent relayed"`
+	ForPerson       bool     `json:"for_person,omitempty" doc:"a question only a person may answer"`
 	// Behalf is set while the card stands as an agent settled it for a person.
 	Behalf *Behalf `json:"behalf,omitempty"`
 	// The following are filled on GET /cards/{n} only.
@@ -441,11 +488,13 @@ type Card struct {
 	Children []CardBrief `json:"children,omitempty"`
 	// ChildrenRemaining is how many children Children leaves out. The card
 	// list with parent holds them all, in board order.
-	ChildrenRemaining int         `json:"children_remaining,omitempty"`
-	Progress          *Progress   `json:"progress,omitempty" doc:"stories only: children done or dropped over all children"`
-	Comment           *Comment    `json:"comment,omitempty" doc:"latest comment"`
-	Events            []Event     `json:"events,omitempty" doc:"most recent events, newest first"`
-	BlockedBy         []CardBrief `json:"blocked_by,omitempty" doc:"open cards or questions blocking this one"`
+	ChildrenRemaining int           `json:"children_remaining,omitempty"`
+	Progress          *Progress     `json:"progress,omitempty" doc:"stories only: children done or dropped over all children"`
+	Comment           *Comment      `json:"comment,omitempty" doc:"latest comment"`
+	Events            []Event       `json:"events,omitempty" doc:"most recent events, newest first"`
+	BlockedBy         []CardBrief   `json:"blocked_by,omitempty" doc:"open cards or questions blocking this one"`
+	Attachments       []Attachment  `json:"attachments,omitempty" doc:"image attachments on this card"`
+	FileOverlaps      []FileOverlap `json:"file_overlaps,omitempty" doc:"other open cards touching the same git files"`
 }
 
 // CardBrief is the list-view shape: enough to decide, not enough to flood context.
@@ -463,15 +512,18 @@ type CardBrief struct {
 	Branch   string `json:"branch,omitempty"`
 	Lane     string `json:"lane,omitempty"`
 	// Decision is filled for decision cards only.
-	Decision   *CardDecision `json:"decision,omitempty"`
-	DropReason string        `json:"drop_reason,omitempty"`
-	Fold       *CardFold     `json:"fold,omitempty"`
-	PageBytes  int           `json:"page_bytes,omitempty" doc:"size of the card's HTML page; absent when it has none"`
-	Relayed    bool          `json:"relayed,omitempty" doc:"a question whose answer an agent relayed"`
-	ForPerson  bool          `json:"for_person,omitempty" doc:"a question only a person may answer"`
-	Behalf     *Behalf       `json:"behalf,omitempty"`
-	UpdatedAt  time.Time     `json:"updated_at"`
-	ClosedAt   *time.Time    `json:"closed_at,omitempty"`
+	Decision        *CardDecision `json:"decision,omitempty"`
+	DropReason      string        `json:"drop_reason,omitempty"`
+	Fold            *CardFold     `json:"fold,omitempty"`
+	PageBytes       int           `json:"page_bytes,omitempty" doc:"size of the card's HTML page; absent when it has none"`
+	Verify          bool          `json:"verify,omitempty" doc:"story verification gate task"`
+	AttachmentCount int           `json:"attachment_count,omitempty"`
+	Git             *GitInfo      `json:"git,omitempty"`
+	Relayed         bool          `json:"relayed,omitempty" doc:"a question whose answer an agent relayed"`
+	ForPerson       bool          `json:"for_person,omitempty" doc:"a question only a person may answer"`
+	Behalf          *Behalf       `json:"behalf,omitempty"`
+	UpdatedAt       time.Time     `json:"updated_at"`
+	ClosedAt        *time.Time    `json:"closed_at,omitempty"`
 }
 
 // CreateCard is the body of POST /projects/{slug}/cards.
@@ -495,20 +547,26 @@ type CreateCard struct {
 	Page string `json:"page,omitempty" doc:"self-contained HTML page, at most 1 MiB; the body may then be empty"`
 	// ForPerson asks a question only a person may answer; question cards only.
 	ForPerson bool `json:"for_person,omitempty" doc:"question cards only: no agent answers it, a relayed answer stays allowed"`
+	// Verify marks a story's verification gate task.
+	Verify bool `json:"verify,omitempty" doc:"task cards with a story parent only: becomes ready only once all non-verify siblings close"`
+	// Git attaches forge-agnostic git metadata on create.
+	Git *GitInfo `json:"git,omitempty"`
 }
 
 // UpdateCard is the body of PATCH /cards/{n}. Nil means unchanged. Version is
 // required and must match the current card.
 type UpdateCard struct {
-	Version  int64   `json:"version"`
-	Title    *string `json:"title,omitempty"`
-	Body     *string `json:"body,omitempty"`
-	Parent   *int64  `json:"parent,omitempty" doc:"0 clears the parent"`
-	Priority *string `json:"priority,omitempty"`
-	Assignee *Actor  `json:"assignee,omitempty" doc:"an actor with an empty id clears"`
-	Branch   *string `json:"branch,omitempty" maxLength:"200" doc:"git branch; empty clears"`
-	Lane     *string `json:"lane,omitempty" maxLength:"40" doc:"empty clears"`
-	Page     *string `json:"page,omitempty" doc:"self-contained HTML page, at most 1 MiB; empty removes it"`
+	Version  int64    `json:"version"`
+	Title    *string  `json:"title,omitempty"`
+	Body     *string  `json:"body,omitempty"`
+	Parent   *int64   `json:"parent,omitempty" doc:"0 clears the parent"`
+	Priority *string  `json:"priority,omitempty"`
+	Assignee *Actor   `json:"assignee,omitempty" doc:"an actor with an empty id clears"`
+	Branch   *string  `json:"branch,omitempty" maxLength:"200" doc:"git branch; empty clears"`
+	Lane     *string  `json:"lane,omitempty" maxLength:"40" doc:"empty clears"`
+	Page     *string  `json:"page,omitempty" doc:"self-contained HTML page, at most 1 MiB; empty removes it"`
+	Verify   *bool    `json:"verify,omitempty"`
+	Git      *GitInfo `json:"git,omitempty" doc:"empty GitInfo clears stored git metadata"`
 }
 
 // TransitionCard is the body of POST /cards/{n}/transition.
@@ -524,6 +582,8 @@ type TransitionCard struct {
 	Fold *Fold `json:"fold,omitempty"`
 	// Cascade drops the open children along with a story being dropped.
 	Cascade bool `json:"cascade,omitempty"`
+	// Git attaches or updates forge-agnostic git metadata alongside the transition.
+	Git *GitInfo `json:"git,omitempty"`
 }
 
 // Fold says where a closed card's result went: into the document at Into, or
@@ -588,7 +648,7 @@ type AnswerCard struct {
 
 // LinkCards is the body of POST /cards/{n}/links.
 type LinkCards struct {
-	Kind    string `json:"kind" enum:"blocks,relates,duplicates,applies" doc:"applies only from a decision; supersedes is created by recording a superseding decision"`
+	Kind    string `json:"kind" enum:"blocks,relates,duplicates,applies,fixes" doc:"applies only from a decision; supersedes is created by recording a superseding decision"`
 	To      int64  `json:"to" doc:"target card number"`
 	Project string `json:"project,omitempty" doc:"slug of the target's project; default this card's project. A global card links across projects, two non-global projects do not link"`
 }
@@ -715,7 +775,7 @@ type LinkEnd struct {
 type ProjectLink struct {
 	From LinkEnd `json:"from"`
 	To   LinkEnd `json:"to"`
-	Kind string  `json:"kind" enum:"blocks,relates,duplicates,supersedes,applies"`
+	Kind string  `json:"kind" enum:"blocks,relates,duplicates,supersedes,applies,fixes"`
 }
 
 // ProjectLinkList is the response of GET /projects/{slug}/links. Items are in
@@ -816,7 +876,7 @@ type MapGroupList struct {
 type MapGroupLink struct {
 	From  string `json:"from"`
 	To    string `json:"to"`
-	Kind  string `json:"kind" enum:"blocks,relates,duplicates,supersedes,applies"`
+	Kind  string `json:"kind" enum:"blocks,relates,duplicates,supersedes,applies,fixes"`
 	Count int    `json:"count"`
 }
 
@@ -994,7 +1054,7 @@ type Event struct {
 
 // Subject is the entity an event is about.
 type Subject struct {
-	Type   string `json:"type" enum:"card,note,project,agent,membership,token,lock"`
+	Type   string `json:"type" enum:"card,note,project,agent,membership,token,lock,webhook"`
 	ID     string `json:"id"`
 	Number int64  `json:"number,omitempty"`
 }
@@ -1297,4 +1357,158 @@ type GitHubLogin struct {
 type Invite struct {
 	Login string `json:"login" minLength:"1" doc:"GitHub login"`
 	Role  string `json:"role" enum:"viewer,member,reviewer,admin,owner"`
+}
+
+// Webhook is a configured outbound notification target.
+type Webhook struct {
+	ID           string     `json:"id"`
+	Name         string     `json:"name"`
+	URL          string     `json:"url"`
+	Project      string     `json:"project,omitempty"`
+	Preset       string     `json:"preset" enum:"generic,slack,discord,telegram,ntfy,custom"`
+	Events       []string   `json:"events"`
+	Template     string     `json:"template,omitempty"`
+	Status       string     `json:"status" enum:"active,suspended,deleted"`
+	HasSecret    bool       `json:"has_secret"`
+	FailureCount int        `json:"failure_count"`
+	LastStatus   int        `json:"last_status,omitempty"`
+	LastFiredAt  *time.Time `json:"last_fired_at,omitempty"`
+	LastError    string     `json:"last_error,omitempty"`
+	CreatedAt    time.Time  `json:"created_at"`
+	UpdatedAt    time.Time  `json:"updated_at"`
+}
+
+// CreateWebhook is the body of POST /webhooks.
+type CreateWebhook struct {
+	Name     string   `json:"name" minLength:"1" maxLength:"120"`
+	URL      string   `json:"url" minLength:"1" maxLength:"1000"`
+	Secret   string   `json:"secret,omitempty" maxLength:"256"`
+	Project  string   `json:"project,omitempty"`
+	Preset   string   `json:"preset" enum:"generic,slack,discord,telegram,ntfy,custom"`
+	Events   []string `json:"events" minItems:"1"`
+	Template string   `json:"template,omitempty"`
+}
+
+// UpdateWebhook is the body of PATCH /webhooks/{id}. Nil means unchanged.
+type UpdateWebhook struct {
+	Name     *string  `json:"name,omitempty" minLength:"1" maxLength:"120"`
+	URL      *string  `json:"url,omitempty" minLength:"1" maxLength:"1000"`
+	Secret   *string  `json:"secret,omitempty" maxLength:"256"`
+	Project  *string  `json:"project,omitempty"`
+	Preset   *string  `json:"preset,omitempty" enum:",generic,slack,discord,telegram,ntfy,custom"`
+	Events   []string `json:"events,omitempty"`
+	Template *string  `json:"template,omitempty"`
+	Status   *string  `json:"status,omitempty" enum:",active,suspended"`
+}
+
+// WebhookList is the response of GET /webhooks.
+type WebhookList struct {
+	Items []Webhook `json:"items"`
+}
+
+// WebhookTestResult is the response of POST /webhooks/{id}/test.
+type WebhookTestResult struct {
+	OK         bool   `json:"ok"`
+	StatusCode int    `json:"status_code,omitempty"`
+	Error      string `json:"error,omitempty"`
+	DurationMs int64  `json:"duration_ms"`
+}
+
+// VAPIDPublicKey is the response of GET /push/vapid-public-key.
+type VAPIDPublicKey struct {
+	PublicKey string `json:"public_key"`
+}
+
+// CreatePushSubscription is the body of POST /push/subscriptions.
+type CreatePushSubscription struct {
+	Endpoint string `json:"endpoint" minLength:"1" maxLength:"2000"`
+	P256DH   string `json:"p256dh" minLength:"1" maxLength:"300"`
+	Auth     string `json:"auth" minLength:"1" maxLength:"120"`
+}
+
+// PushSubscription is one browser Web Push registration for the calling user.
+type PushSubscription struct {
+	ID        string    `json:"id"`
+	Endpoint  string    `json:"endpoint"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// PushSubscriptionList is the response of GET /push/subscriptions.
+type PushSubscriptionList struct {
+	Items []PushSubscription `json:"items"`
+}
+
+// Pulse is the response of GET /pulse: operational health and flow analytics.
+type Pulse struct {
+	Window         string          `json:"window" enum:"24h,7d,30d,90d"`
+	Project        string          `json:"project"`
+	GeneratedAt    time.Time       `json:"generated_at"`
+	Summary        PulseSummary    `json:"summary"`
+	ThrashingCards []ThrashingCard `json:"thrashing_cards"`
+	ActorScorecard []ActorPulse    `json:"actor_scorecard"`
+	StoryTimelines []StoryTimeline `json:"story_timelines"`
+	DecisionsOpen  int             `json:"decisions_open"`
+	OpenQuestions  int             `json:"open_questions"`
+	StalledClaims  int             `json:"stalled_claims"`
+}
+
+// PulseSummary holds top-level operational flow metrics for the selected window.
+type PulseSummary struct {
+	CardsCompleted       int     `json:"cards_completed"`
+	StoriesCompleted     int     `json:"stories_completed"`
+	MedianCycleHours     float64 `json:"median_cycle_hours"`
+	MedianWaitHours      float64 `json:"median_wait_hours"`
+	MedianQuestionHours  float64 `json:"median_question_hours"`
+	ActiveSharePct       float64 `json:"active_share_pct"`
+	WaitingSharePct      float64 `json:"waiting_share_pct"`
+	BlockedSharePct      float64 `json:"blocked_share_pct"`
+	ClaimExpiryRatePct   float64 `json:"claim_expiry_rate_pct"`
+	ReopenCount          int     `json:"reopen_count"`
+	BugsFiled            int     `json:"bugs_filed"`
+	HumanAttentionEvents int     `json:"human_attention_events"`
+}
+
+// ThrashingCard highlights a card showing signs of churn or stalling.
+type ThrashingCard struct {
+	Project        string `json:"project"`
+	Number         int64  `json:"number"`
+	Title          string `json:"title"`
+	Status         string `json:"status"`
+	Reason         string `json:"reason"`
+	Reopens        int    `json:"reopens"`
+	ExpiredClaims  int    `json:"expired_claims"`
+	WaitingBounces int    `json:"waiting_bounces"`
+	Comments       int    `json:"comments"`
+}
+
+// ActorPulse summarises one actor's operational throughput and reliability.
+type ActorPulse struct {
+	Actor            Actor   `json:"actor"`
+	Harness          string  `json:"harness,omitempty"`
+	Completed        int     `json:"completed"`
+	QuestionsAsked   int     `json:"questions_asked"`
+	ExpiredClaims    int     `json:"expired_claims"`
+	Reopened         int     `json:"reopened"`
+	MedianCycleHours float64 `json:"median_cycle_hours"`
+}
+
+// StoryTimeline is a visual swimlane timeline for one recent story.
+type StoryTimeline struct {
+	Project     string            `json:"project"`
+	Number      int64             `json:"number"`
+	Title       string            `json:"title"`
+	Status      string            `json:"status"`
+	StartedAt   time.Time         `json:"started_at"`
+	EndedAt     time.Time         `json:"ended_at"`
+	TotalHours  float64           `json:"total_hours"`
+	Segments    []TimelineSegment `json:"segments"`
+	HasVerify   bool              `json:"has_verify"`
+	VerifyState string            `json:"verify_state,omitempty"`
+}
+
+// TimelineSegment is one phase block inside a StoryTimeline.
+type TimelineSegment struct {
+	State string  `json:"state" enum:"ready,working,waiting,verify,done"`
+	Hours float64 `json:"hours"`
+	Pct   float64 `json:"pct"`
 }

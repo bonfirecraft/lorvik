@@ -31,7 +31,7 @@ func (s *Service) JoinProject(ctx context.Context, slug string) (apitypes.JoinRe
 		return apitypes.JoinResult{}, err
 	}
 	var out apitypes.JoinResult
-	err = s.store.WithTx(ctx, func(tx Store) error {
+	err = s.withTx(ctx, func(tx Store) error {
 		proj, err := tx.GetProjectBySlug(ctx, p.OrgID, slug)
 		if err != nil {
 			return fmt.Errorf("project %q: %w", slug, err)
@@ -192,7 +192,7 @@ func (s *Service) decideAgentRequest(ctx context.Context, agentID domain.ID, slu
 	if err := p.requireWritable(); err != nil {
 		return err
 	}
-	return s.store.WithTx(ctx, func(tx Store) error {
+	return s.withTx(ctx, func(tx Store) error {
 		ag, err := s.agentOf(ctx, tx, p, agentID)
 		if err != nil {
 			return err

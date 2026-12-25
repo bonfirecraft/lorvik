@@ -13,6 +13,9 @@ SELECT subject_id FROM events
 WHERE org_id = ?1 AND subject_type = ?2 AND subject_id IN (SELECT value FROM json_each(?3))
   AND type = ?4 AND actor_kind = ?5 AND actor_id = ?6 AND actor_session = ?7
 
+-- name: CountCardAttachments :one
+SELECT count(*) FROM card_attachments WHERE card_id = ?1
+
 -- name: CountCardsByStatus :many
 SELECT status, count(*) AS n FROM cards
 WHERE project_id = ?1 GROUP BY status
@@ -30,6 +33,9 @@ WHERE c.project_id = ?1
       WHERE l.to_card_id = c.id AND l.kind = ?6 AND b.status >= 0)
   AND (c.parent_id IS NULL OR NOT EXISTS (
       SELECT 1 FROM cards p WHERE p.id = c.parent_id AND p.status = ?7))
+  AND (NOT c.verify OR c.parent_id IS NULL OR NOT EXISTS (
+      SELECT 1 FROM cards sib
+      WHERE sib.parent_id = c.parent_id AND sib.id <> c.id AND NOT sib.verify AND sib.status >= 0))
   AND c.lane IS NOT NULL
   AND (EXISTS (SELECT 1 FROM cards w WHERE w.project_id = c.project_id AND w.status = ?8 AND w.lane = c.lane)
        OR EXISTS (SELECT 1 FROM locks k WHERE k.org_id = c.org_id AND k.name = c.lane AND k.expires_at > ?9))
@@ -123,7 +129,7 @@ SELECT r.id, r.card_id, r.version, r.updated_by_kind, r.updated_by_id, r.created
 FROM card_revisions r WHERE r.card_id = ?1 AND r.version = ?2
 
 -- name: GetCards :many
-SELECT id, org_id, project_id, number, parent_id, kind, status, drop_reason, priority, created_by_kind, created_by_id, assignee_kind, assignee_id, answer_relayed, for_person, answered_by_kind, answered_by_id, answered_at, behalf_user_id, behalf_agent_id, behalf_kept_at, closed_at, folded_by_kind, folded_by_id, folded_at, version, page_bytes, created_at, updated_at, title, body, question_choices, answer, behalf_reason, behalf_session, branch, lane, folded_into, closing_note FROM cards WHERE id IN (SELECT value FROM json_each(?1))
+SELECT id, org_id, project_id, number, parent_id, kind, status, drop_reason, priority, created_by_kind, created_by_id, assignee_kind, assignee_id, answer_relayed, for_person, verify, answered_by_kind, answered_by_id, answered_at, behalf_user_id, behalf_agent_id, behalf_kept_at, closed_at, folded_by_kind, folded_by_id, folded_at, version, page_bytes, attachment_count, created_at, updated_at, title, body, question_choices, answer, behalf_reason, behalf_session, branch, lane, folded_into, closing_note, git_info FROM cards WHERE id IN (SELECT value FROM json_each(?1))
 
 -- name: GetClaims :many
 SELECT card_id, org_id, project_id, actor_kind, actor_id, session, expires_at, created_at, lease_seconds, ending_announced_for FROM claims WHERE card_id IN (SELECT value FROM json_each(?1))
@@ -305,7 +311,7 @@ ORDER BY id DESC LIMIT ?2
 SELECT id, org_id, name, harness, machine, created_by_user_id, status, agent_join, created_at, updated_at FROM agents WHERE id = ?1
 
 -- name: LockCard :one
-SELECT id, org_id, project_id, number, parent_id, kind, status, drop_reason, priority, created_by_kind, created_by_id, assignee_kind, assignee_id, answer_relayed, for_person, answered_by_kind, answered_by_id, answered_at, behalf_user_id, behalf_agent_id, behalf_kept_at, closed_at, folded_by_kind, folded_by_id, folded_at, version, page_bytes, created_at, updated_at, title, body, question_choices, answer, behalf_reason, behalf_session, branch, lane, folded_into, closing_note FROM cards WHERE id = ?1
+SELECT id, org_id, project_id, number, parent_id, kind, status, drop_reason, priority, created_by_kind, created_by_id, assignee_kind, assignee_id, answer_relayed, for_person, verify, answered_by_kind, answered_by_id, answered_at, behalf_user_id, behalf_agent_id, behalf_kept_at, closed_at, folded_by_kind, folded_by_id, folded_at, version, page_bytes, attachment_count, created_at, updated_at, title, body, question_choices, answer, behalf_reason, behalf_session, branch, lane, folded_into, closing_note, git_info FROM cards WHERE id = ?1
 
 -- name: LockExpiredClaim :one
 SELECT card_id, org_id, project_id, actor_kind, actor_id, session, expires_at, created_at, lease_seconds, ending_announced_for FROM claims WHERE card_id = ?1 AND expires_at <= ?2
@@ -346,7 +352,7 @@ WHERE id = ?1
 RETURNING (next_card_number - 1) AS number
 
 -- name: NextReadyCard :one
-SELECT c.id, c.org_id, c.project_id, c.number, c.parent_id, c.kind, c.status, c.drop_reason, c.priority, c.created_by_kind, c.created_by_id, c.assignee_kind, c.assignee_id, c.answer_relayed, c.for_person, c.answered_by_kind, c.answered_by_id, c.answered_at, c.behalf_user_id, c.behalf_agent_id, c.behalf_kept_at, c.closed_at, c.folded_by_kind, c.folded_by_id, c.folded_at, c.version, c.page_bytes, c.created_at, c.updated_at, c.title, c.body, c.question_choices, c.answer, c.behalf_reason, c.behalf_session, c.branch, c.lane, c.folded_into, c.closing_note FROM cards c
+SELECT c.id, c.org_id, c.project_id, c.number, c.parent_id, c.kind, c.status, c.drop_reason, c.priority, c.created_by_kind, c.created_by_id, c.assignee_kind, c.assignee_id, c.answer_relayed, c.for_person, c.verify, c.answered_by_kind, c.answered_by_id, c.answered_at, c.behalf_user_id, c.behalf_agent_id, c.behalf_kept_at, c.closed_at, c.folded_by_kind, c.folded_by_id, c.folded_at, c.version, c.page_bytes, c.attachment_count, c.created_at, c.updated_at, c.title, c.body, c.question_choices, c.answer, c.behalf_reason, c.behalf_session, c.branch, c.lane, c.folded_into, c.closing_note, c.git_info FROM cards c
 WHERE c.project_id = ?1
   AND c.status = ?2
   AND c.kind = ?3
@@ -358,6 +364,9 @@ WHERE c.project_id = ?1
       WHERE l.to_card_id = c.id AND l.kind = ?6 AND b.status >= 0)
   AND (c.parent_id IS NULL OR NOT EXISTS (
       SELECT 1 FROM cards p WHERE p.id = c.parent_id AND p.status = ?7))
+  AND (NOT c.verify OR c.parent_id IS NULL OR NOT EXISTS (
+      SELECT 1 FROM cards sib
+      WHERE sib.parent_id = c.parent_id AND sib.id <> c.id AND NOT sib.verify AND sib.status >= 0))
   AND (c.lane IS NULL OR (
       NOT EXISTS (SELECT 1 FROM cards w WHERE w.project_id = c.project_id AND w.status = ?8 AND w.lane = c.lane)
       AND NOT EXISTS (SELECT 1 FROM locks k WHERE k.org_id = c.org_id AND k.name = c.lane AND k.expires_at > ?9)))

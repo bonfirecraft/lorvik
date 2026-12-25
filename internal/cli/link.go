@@ -7,7 +7,7 @@ import (
 	"github.com/bonfirecraft/lorvik/internal/cli/cmdutil"
 )
 
-var linkKinds = []string{"blocks", "relates", "duplicates", "applies"}
+var linkKinds = []string{"blocks", "relates", "duplicates", "applies", "fixes"}
 
 func linkArgs(args []string) (n int64, kind string, m int64, err error) {
 	if n, err = parseNum(args[0]); err != nil {
@@ -17,7 +17,7 @@ func linkArgs(args []string) (n int64, kind string, m int64, err error) {
 		return 0, "", 0, err
 	}
 	if err = oneOf("kind", args[1], linkKinds...); err != nil {
-		return 0, "", 0, cmdutil.Usagef("link kind %q: want blocks, relates, duplicates or applies", args[1])
+		return 0, "", 0, cmdutil.Usagef("link kind %q: want blocks, relates, duplicates, applies or fixes", args[1])
 	}
 	return n, args[1], m, nil
 }
@@ -25,7 +25,7 @@ func linkArgs(args []string) (n int64, kind string, m int64, err error) {
 func newLink(a *app) *cobra.Command {
 	var toProject string
 	cmd := &cobra.Command{
-		Use:   "link <number> blocks|relates|duplicates|applies <other>",
+		Use:   "link <number> blocks|relates|duplicates|applies|fixes <other>",
 		Short: "Link two cards",
 		Long: `Add a link from card N to card M. "N blocks M" means M cannot proceed until
 N is done. "duplicates" points a dropped duplicate at its survivor. "applies"
@@ -53,7 +53,7 @@ Examples:
 func newUnlink(a *app) *cobra.Command {
 	var toProject string
 	cmd := &cobra.Command{
-		Use:   "unlink <number> blocks|relates|duplicates|applies <other>",
+		Use:   "unlink <number> blocks|relates|duplicates|applies|fixes <other>",
 		Short: "Remove a link between two cards",
 		Long: `Remove the link of the given kind from card N to card M. --to-project names
 M's project when it is not this one.

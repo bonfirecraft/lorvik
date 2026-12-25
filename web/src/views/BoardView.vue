@@ -136,9 +136,19 @@ watch(stories, () => {
 })
 
 // With a story picked, a column shows the story itself above its children.
+// On the unfiltered board, a queued story verification gate stays hidden from
+// Ready while any non-verify sibling in its story is still open.
 function visible(s: CardStatus): CardBrief[] {
   const story = filterStory.value
-  return story && story.status === s ? [story, ...cols[s].items] : cols[s].items
+  if (story) return story.status === s ? [story, ...cols[s].items] : cols[s].items
+  if (s !== 'ready') return cols[s].items
+  const openSiblingsByStory = new Set<number>()
+  for (const st of ['backlog', 'ready', 'working', 'waiting'] as CardStatus[]) {
+    for (const c of cols[st].items) {
+      if (c.parent && !c.verify) openSiblingsByStory.add(c.parent)
+    }
+  }
+  return cols[s].items.filter((c) => !c.verify || !c.parent || !openSiblingsByStory.has(c.parent))
 }
 
 // Set by the strips above the board, which already load these lists.

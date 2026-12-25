@@ -40,6 +40,7 @@ export const router = createRouter({
     },
     { path: '/p/:slug/activity', name: 'activity', component: () => import('./views/ActivityView.vue'), props: true },
     { path: '/inbox', name: 'inbox', component: () => import('./views/InboxView.vue') },
+    { path: '/pulse', name: 'pulse', component: () => import('./views/PulseView.vue') },
     { path: '/admin', name: 'admin', component: () => import('./views/AdminView.vue') },
     { path: '/decisions', name: 'decisions', component: () => import('./views/DecisionsView.vue') },
     { path: '/stories', name: 'stories', component: () => import('./views/StoriesView.vue') },

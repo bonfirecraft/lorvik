@@ -64,7 +64,7 @@ func (s *Service) SubscribeCard(ctx context.Context, slug string, number int64) 
 	if err != nil {
 		return err
 	}
-	return s.store.WithTx(ctx, func(tx Store) error {
+	return s.withTx(ctx, func(tx Store) error {
 		_, _, c, err := s.loadCard(ctx, tx, p, slug, number)
 		if err != nil {
 			return err

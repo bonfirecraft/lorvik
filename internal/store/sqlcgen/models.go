@@ -65,6 +65,7 @@ type Card struct {
 	AssigneeID      *int64     `db:"assignee_id"`
 	AnswerRelayed   bool       `db:"answer_relayed"`
 	ForPerson       bool       `db:"for_person"`
+	Verify          bool       `db:"verify"`
 	AnsweredByKind  *int16     `db:"answered_by_kind"`
 	AnsweredByID    *int64     `db:"answered_by_id"`
 	AnsweredAt      *time.Time `db:"answered_at"`
@@ -77,6 +78,7 @@ type Card struct {
 	FoldedAt        *time.Time `db:"folded_at"`
 	Version         int64      `db:"version"`
 	PageBytes       int32      `db:"page_bytes"`
+	AttachmentCount int32      `db:"attachment_count"`
 	CreatedAt       time.Time  `db:"created_at"`
 	UpdatedAt       time.Time  `db:"updated_at"`
 	Title           string     `db:"title"`
@@ -89,6 +91,21 @@ type Card struct {
 	Lane            *string    `db:"lane"`
 	FoldedInto      *string    `db:"folded_into"`
 	ClosingNote     *string    `db:"closing_note"`
+	GitInfo         []byte     `db:"git_info"`
+}
+
+type CardAttachment struct {
+	ID            int64     `db:"id"`
+	OrgID         int64     `db:"org_id"`
+	ProjectID     int64     `db:"project_id"`
+	CardID        int64     `db:"card_id"`
+	CreatedByKind int16     `db:"created_by_kind"`
+	CreatedByID   int64     `db:"created_by_id"`
+	ByteSize      int32     `db:"byte_size"`
+	CreatedAt     time.Time `db:"created_at"`
+	FileName      string    `db:"file_name"`
+	MimeType      string    `db:"mime_type"`
+	Data          []byte    `db:"data"`
 }
 
 type CardLink struct {
@@ -281,6 +298,16 @@ type ProjectMember struct {
 	UpdatedAt       time.Time `db:"updated_at"`
 }
 
+type PushSubscription struct {
+	ID        int64     `db:"id"`
+	OrgID     int64     `db:"org_id"`
+	UserID    int64     `db:"user_id"`
+	CreatedAt time.Time `db:"created_at"`
+	Endpoint  string    `db:"endpoint"`
+	P256dh    string    `db:"p256dh"`
+	Auth      string    `db:"auth"`
+}
+
 type Ref struct {
 	SourceType int16 `db:"source_type"`
 	SourceID   int64 `db:"source_id"`
@@ -298,6 +325,13 @@ type RequestKey struct {
 	CardID    int64     `db:"card_id"`
 	SubjectID int64     `db:"subject_id"`
 	CreatedAt time.Time `db:"created_at"`
+}
+
+type ServerKey struct {
+	Name       string    `db:"name"`
+	PublicKey  string    `db:"public_key"`
+	PrivateKey string    `db:"private_key"`
+	CreatedAt  time.Time `db:"created_at"`
 }
 
 type Token struct {
@@ -328,4 +362,24 @@ type User struct {
 	AgentJoin int16     `db:"agent_join"`
 	CreatedAt time.Time `db:"created_at"`
 	UpdatedAt time.Time `db:"updated_at"`
+}
+
+type Webhook struct {
+	ID           int64      `db:"id"`
+	OrgID        int64      `db:"org_id"`
+	ProjectID    *int64     `db:"project_id"`
+	CreatedByID  int64      `db:"created_by_id"`
+	Preset       int16      `db:"preset"`
+	Status       int16      `db:"status"`
+	FailureCount int32      `db:"failure_count"`
+	LastStatus   int32      `db:"last_status"`
+	LastFiredAt  *time.Time `db:"last_fired_at"`
+	CreatedAt    time.Time  `db:"created_at"`
+	UpdatedAt    time.Time  `db:"updated_at"`
+	Name         string     `db:"name"`
+	Url          string     `db:"url"`
+	Secret       string     `db:"secret"`
+	Events       []string   `db:"events"`
+	Template     string     `db:"template"`
+	LastError    *string    `db:"last_error"`
 }

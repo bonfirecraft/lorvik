@@ -2,6 +2,8 @@
 
 Status: draft, 2026-10-18. Owner: vakyakara. This document is the working plan for the first four phases. All open questions are resolved as of 2026-10-18; section 10 records the latest.
 
+For the v0.2+ product roadmap (visual-first pages, lean MCP and live session wake, forge-agnostic Git metadata, built-in story gates, post-delivery bugs, attachments, and Pulse analytics), see [roadmap.md](roadmap.md).
+
 ## 1. What Lorvik is
 
 A task tracker that AI agents and humans share. Agents pull work, claim it, finish it, create new work they discover, ask humans questions on the board, record decisions, and leave comments for whoever picks up next. Humans see all of it in a dashboard and answer questions from a queue. Access for agents is a CLI plus a SKILL.md. No MCP.

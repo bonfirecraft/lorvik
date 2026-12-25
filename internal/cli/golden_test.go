@@ -381,6 +381,9 @@ func eventFixtures() []apitypes.Event {
 		ev("identity.signin_failed", ana, member, ""),
 		ev("identity.signin_refused", ana, member, ""),
 		ev("user.deleted", ana, member, ""),
+		ev("webhook.created", ana, apitypes.Subject{Type: "webhook", ID: "7001"}, `{"title":"ops-slack","preset":"slack"}`),
+		ev("webhook.updated", ana, apitypes.Subject{Type: "webhook", ID: "7001"}, `{"title":"ops-slack","preset":"slack"}`),
+		ev("webhook.deleted", ana, apitypes.Subject{Type: "webhook", ID: "7001"}, `{"title":"ops-slack","preset":"slack"}`),
 		ev("card.frobbed", ana, card, `{"title":"Fix login"}`),
 		ev("widget.spun", claude, apitypes.Subject{Type: "widget", ID: "77"}, ""),
 	}

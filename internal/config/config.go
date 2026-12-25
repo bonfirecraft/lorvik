@@ -7,6 +7,7 @@ package config
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"net/netip"
@@ -50,6 +51,16 @@ type Server struct {
 	// since a client could write whatever address it liked into it. Empty
 	// means the peer of the connection is the client.
 	TrustedProxies []string `env:"TRUSTED_PROXIES"`
+	// VAPIDPublicKey, VAPIDPrivateKey and VAPIDSubject configure Web Push
+	// (RFC 8292). When the keypair is unset, lorvikd generates one on first
+	// use and persists it in server_keys.
+	VAPIDPublicKey  string `env:"VAPID_PUBLIC_KEY"`
+	VAPIDPrivateKey string `env:"VAPID_PRIVATE_KEY"`
+	VAPIDSubject    string `env:"VAPID_SUBJECT, default=mailto:admin@lorvik.local"`
+	// AllowInsecureWebhooks disables private/loopback SSRF filtering for
+	// outbound webhooks. Off by default; meant for local development or
+	// self-hosted internal networks.
+	AllowInsecureWebhooks bool `env:"ALLOW_INSECURE_WEBHOOKS, default=false"`
 }
 
 // Proxies is TrustedProxies as prefixes. The error names the variable only:
@@ -136,6 +147,18 @@ func (c Server) validate() error {
 	}
 	if _, err := c.Proxies(); err != nil {
 		errs = append(errs, err)
+	}
+	if (c.VAPIDPublicKey == "") != (c.VAPIDPrivateKey == "") {
+		errs = append(errs, fmt.Errorf("%sVAPID_PUBLIC_KEY and %sVAPID_PRIVATE_KEY: must both be set or both be empty", Prefix, Prefix))
+	} else if c.VAPIDPublicKey != "" {
+		pubBytes, pubErr := base64.RawURLEncoding.DecodeString(c.VAPIDPublicKey)
+		privBytes, privErr := base64.RawURLEncoding.DecodeString(c.VAPIDPrivateKey)
+		if pubErr != nil || len(pubBytes) != 65 || pubBytes[0] != 0x04 {
+			errs = append(errs, fmt.Errorf("%sVAPID_PUBLIC_KEY: must be a 65-byte uncompressed P-256 point in base64url", Prefix))
+		}
+		if privErr != nil || len(privBytes) != 32 {
+			errs = append(errs, fmt.Errorf("%sVAPID_PRIVATE_KEY: must be a 32-byte P-256 scalar in base64url", Prefix))
+		}
 	}
 	return errors.Join(errs...)
 }

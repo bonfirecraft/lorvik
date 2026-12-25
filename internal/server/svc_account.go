@@ -31,7 +31,7 @@ func (s *Service) DeleteMe(ctx context.Context, in apitypes.DeleteMe) error {
 		return err
 	}
 	var closed []domain.ID
-	err := s.store.WithTx(ctx, func(tx Store) error {
+	err := s.withTx(ctx, func(tx Store) error {
 		closed = nil
 		if p.Scope == domain.ScopeSignIn {
 			if _, err := s.liveSignIn(ctx, tx, p, s.now()); err != nil {
@@ -99,7 +99,7 @@ func (s *Service) DeletionPreview(ctx context.Context) (apitypes.DeletionPreview
 		return apitypes.DeletionPreview{}, err
 	}
 	out := apitypes.DeletionPreview{Closes: []apitypes.ClosingOrg{}, BlockedBy: []string{}}
-	err = s.store.WithTx(ctx, func(tx Store) error {
+	err = s.withTx(ctx, func(tx Store) error {
 		out.Closes, out.BlockedBy = []apitypes.ClosingOrg{}, []string{}
 		ms, err := tx.ListMembershipsForActor(ctx, p.Actor)
 		if err != nil {

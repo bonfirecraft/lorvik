@@ -127,7 +127,7 @@ func (s *Service) createAgentToken(ctx context.Context, p Principal, in apitypes
 		return apitypes.TokenCreated{}, err
 	}
 	var out apitypes.TokenCreated
-	err = s.store.WithTx(ctx, func(tx Store) error {
+	err = s.withTx(ctx, func(tx Store) error {
 		ag, err := s.lockManageableAgent(ctx, tx, p, id)
 		if err != nil {
 			return err
@@ -154,7 +154,7 @@ func (s *Service) RevokeToken(ctx context.Context, id domain.ID) error {
 	if err := p.requireWritable(); err != nil {
 		return err
 	}
-	return s.store.WithTx(ctx, func(tx Store) error {
+	return s.withTx(ctx, func(tx Store) error {
 		t, err := tx.LockToken(ctx, id)
 		if err != nil || t.OrgID != p.OrgID {
 			return fmt.Errorf("token %s: %w", id, domain.ErrNotFound)
@@ -182,7 +182,7 @@ func (s *Service) RevokeToken(ctx context.Context, id domain.ID) error {
 // period. It returns "" when another request already rotated it.
 func (s *Service) rotateToken(ctx context.Context, tok domain.Token, now time.Time) (string, error) {
 	var secret string
-	err := s.store.WithTx(ctx, func(tx Store) error {
+	err := s.withTx(ctx, func(tx Store) error {
 		secret = ""
 		cur, err := tx.LockToken(ctx, tok.ID)
 		if err != nil {
@@ -218,7 +218,7 @@ func (s *Service) rotateToken(ctx context.Context, tok domain.Token, now time.Ti
 // its successor signs in again. A token no longer rotated by then was
 // handled by another request.
 func (s *Service) tokenReuse(ctx context.Context, tok domain.Token, now time.Time) error {
-	return s.store.WithTx(ctx, func(tx Store) error {
+	return s.withTx(ctx, func(tx Store) error {
 		tok, err := tx.LockToken(ctx, tok.ID)
 		if err != nil {
 			return err
@@ -316,7 +316,7 @@ func (s *Service) recordSignInEvent(base context.Context, userID domain.ID, typ 
 		if m.Status != domain.RecordActive {
 			continue
 		}
-		err := s.store.WithTx(ctx, func(tx Store) error {
+		err := s.withTx(ctx, func(tx Store) error {
 			return s.emitSession(ctx, tx, user, domain.UnpromptedSession, m.OrgID, nil, typ, membershipSubject(userID), nil)
 		})
 		if err != nil {
@@ -378,7 +378,7 @@ func (s *Service) Login(ctx context.Context, in apitypes.Login) (apitypes.TokenC
 	ask := signInAsk{Org: in.Org, Choose: in.Choose, TokenName: cmp.Or(in.TokenName, loginTokenName), Picked: true}
 	now := s.now()
 	var res signInResult
-	err = s.store.WithTx(ctx, func(tx Store) error {
+	err = s.withTx(ctx, func(tx Store) error {
 		if res, err = s.settle(ctx, tx, u, org, ask, now); err != nil {
 			return err
 		}

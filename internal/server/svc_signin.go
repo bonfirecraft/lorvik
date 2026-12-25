@@ -329,7 +329,7 @@ func (s *Service) CreateOrg(ctx context.Context, in apitypes.CreateOrg) (apitype
 	}
 	now := s.now()
 	var out openOrg
-	err = s.store.WithTx(ctx, func(tx Store) error {
+	err = s.withTx(ctx, func(tx Store) error {
 		if _, err := s.liveSignIn(ctx, tx, p, now); err != nil {
 			return err
 		}
@@ -402,7 +402,7 @@ func (s *Service) EnterOrg(ctx context.Context, id domain.ID, in apitypes.EnterO
 	ask := signInAsk{TokenName: cmp.Or(in.TokenName, loginTokenName), Picked: true}
 	now := s.now()
 	var res signInResult
-	err = s.store.WithTx(ctx, func(tx Store) error {
+	err = s.withTx(ctx, func(tx Store) error {
 		tok, err := s.liveSignIn(ctx, tx, p, now)
 		if err != nil {
 			return err

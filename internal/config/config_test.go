@@ -88,6 +88,16 @@ func TestLoadFrom(t *testing.T) {
 			wantErr: "LORVIK_TRUSTED_PROXIES",
 		},
 		{
+			name:    "only one VAPID key set is rejected",
+			env:     map[string]string{"LORVIK_VAPID_PUBLIC_KEY": "abc"},
+			wantErr: "LORVIK_VAPID_PUBLIC_KEY",
+		},
+		{
+			name:    "invalid VAPID key material is rejected without echoing secret",
+			env:     map[string]string{"LORVIK_VAPID_PUBLIC_KEY": "not-valid-pub", "LORVIK_VAPID_PRIVATE_KEY": "secret-priv-value"},
+			wantErr: "LORVIK_VAPID_PRIVATE_KEY",
+		},
+		{
 			name: "no trusted proxies by default",
 			env:  map[string]string{},
 			check: func(t *testing.T, c Server) {

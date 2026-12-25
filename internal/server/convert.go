@@ -410,7 +410,8 @@ func (l *lookup) brief(ctx context.Context, c domain.Card) (apitypes.CardBrief, 
 	b := apitypes.CardBrief{ID: c.ID.String(), Number: c.Number, Kind: c.Kind.String(), Status: c.Status.String(),
 		Title: c.Title, Priority: c.Priority.String(), Parent: parent, Claim: held,
 		Assignee: toActorPtr(c.Assignee), Branch: c.Branch, Lane: c.Lane, Decision: decision,
-		Fold: toFold(c.Fold), PageBytes: c.PageBytes, Relayed: c.Relayed(), ForPerson: c.ForPerson(), UpdatedAt: c.UpdatedAt, ClosedAt: c.ClosedAt}
+		Fold: toFold(c.Fold), PageBytes: c.PageBytes, Verify: c.Verify, AttachmentCount: c.AttachmentCount,
+		Git: toGitInfo(c.Git), Relayed: c.Relayed(), ForPerson: c.ForPerson(), UpdatedAt: c.UpdatedAt, ClosedAt: c.ClosedAt}
 	if b.Behalf, err = l.behalf(ctx, c); err != nil {
 		return apitypes.CardBrief{}, err
 	}
@@ -441,8 +442,61 @@ func (l *lookup) behalf(ctx context.Context, c domain.Card) (*apitypes.Behalf, e
 func cardFromBrief(b apitypes.CardBrief) apitypes.Card {
 	return apitypes.Card{ID: b.ID, Project: b.Project, Number: b.Number, Kind: b.Kind, Status: b.Status,
 		DropReason: b.DropReason, Title: b.Title, Parent: b.Parent, Priority: b.Priority, Assignee: b.Assignee,
-		Branch: b.Branch, Lane: b.Lane, Claim: b.Claim, Decision: b.Decision, Fold: b.Fold, PageBytes: b.PageBytes, Relayed: b.Relayed, ForPerson: b.ForPerson, Behalf: b.Behalf,
+		Branch: b.Branch, Lane: b.Lane, Claim: b.Claim, Decision: b.Decision, Fold: b.Fold, PageBytes: b.PageBytes,
+		Verify: b.Verify, AttachmentCount: b.AttachmentCount, Git: b.Git, Relayed: b.Relayed, ForPerson: b.ForPerson, Behalf: b.Behalf,
 		UpdatedAt: b.UpdatedAt, ClosedAt: b.ClosedAt}
+}
+
+func toGitInfo(g *domain.GitInfo) *apitypes.GitInfo {
+	if g == nil || g.Empty() {
+		return nil
+	}
+	out := &apitypes.GitInfo{
+		BaseCommit:   g.BaseCommit,
+		HeadCommit:   g.HeadCommit,
+		CommitCount:  g.CommitCount,
+		Additions:    g.Additions,
+		Deletions:    g.Deletions,
+		FilesTouched: slices.Clone(g.FilesTouched),
+	}
+	if len(g.Links) > 0 {
+		out.Links = make([]apitypes.ExternalLink, len(g.Links))
+		for i, l := range g.Links {
+			out.Links[i] = apitypes.ExternalLink{Kind: l.Kind, URL: l.URL, Label: l.Label}
+		}
+	}
+	return out
+}
+
+func fromGitInfo(g *apitypes.GitInfo) *domain.GitInfo {
+	if g == nil {
+		return nil
+	}
+	out := &domain.GitInfo{
+		BaseCommit:   g.BaseCommit,
+		HeadCommit:   g.HeadCommit,
+		CommitCount:  g.CommitCount,
+		Additions:    g.Additions,
+		Deletions:    g.Deletions,
+		FilesTouched: slices.Clone(g.FilesTouched),
+	}
+	if len(g.Links) > 0 {
+		out.Links = make([]domain.ExternalLink, len(g.Links))
+		for i, l := range g.Links {
+			out.Links[i] = domain.ExternalLink{Kind: l.Kind, URL: l.URL, Label: l.Label}
+		}
+	}
+	if out.Empty() {
+		return nil
+	}
+	return out
+}
+
+func toAttachment(a domain.Attachment, cardNumber int64) apitypes.Attachment {
+	return apitypes.Attachment{
+		ID: a.ID.String(), Card: cardNumber, FileName: a.FileName, MimeType: a.MimeType,
+		ByteSize: a.ByteSize, CreatedBy: toActor(a.CreatedBy), CreatedAt: a.CreatedAt,
+	}
 }
 
 func (l *lookup) briefs(ctx context.Context, cs []domain.Card) ([]apitypes.CardBrief, error) {

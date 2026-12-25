@@ -32,16 +32,267 @@ const POLICY = [
   "base-uri 'none'",
 ].join('; ')
 
-// The only code of ours in the frame: it reports the document height so the
-// parent can size the frame (a sandboxed frame cannot be measured from outside).
-// It sends one message shape and receives nothing. The body's bottom margin
-// collapses through <html>, so it is added to the measured height.
-const HEIGHT_SCRIPT = `<script>(function(){var d=document.documentElement;function s(){var b=document.body,h=d.getBoundingClientRect().height;if(b){h=Math.max(h,b.getBoundingClientRect().bottom+(parseFloat(getComputedStyle(b).marginBottom)||0)+scrollY)}parent.postMessage({lorvikPageHeight:Math.ceil(h)},'*')}addEventListener('load',s);var o=new ResizeObserver(s);o.observe(d);addEventListener('DOMContentLoaded',function(){if(document.body)o.observe(document.body)})})()</script>`
+// Pre-injected Wayfind-aligned Visual Kit. Placed before agent markup so any
+// agent <style> overrides it by cascade, and base element rules step aside when
+// the page sets <html data-lorvik-ui="bare">.
+const LORVIK_UI_STYLE = `<style id="lorvik-ui">
+:root {
+  color-scheme: light dark;
+  --bg: #f3f4f7;
+  --panel: #fdfdfe;
+  --sunken: #e5e7ed;
+  --fg: #1b1d26;
+  --fg-2: #393c49;
+  --muted: #5d6272;
+  --line: #c4c8d4;
+  --accent: #3b5bdb;
+  --accent-fg: #fcfdff;
+  --good: #1f8a4c;
+  --bad: #c93b2b;
+  --warn: #b7791f;
+  --question: #9c2b6d;
+  --radius: 4px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #181a22;
+    --panel: #252834;
+    --sunken: #1e212b;
+    --fg: #f3f4f7;
+    --fg-2: #cfd2dc;
+    --muted: #a6abb8;
+    --line: #3e4252;
+    --accent: #6b8afd;
+    --accent-fg: #15171f;
+    --good: #4cc38a;
+    --bad: #f07365;
+    --warn: #e5a93b;
+    --question: #d975ae;
+  }
+}
+:where(:root:not([data-lorvik-ui="bare"])) * { box-sizing: border-box; }
+:where(:root:not([data-lorvik-ui="bare"]) body) {
+  margin: 0;
+  padding: 20px;
+  font: 14px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--fg);
+  background: var(--panel);
+}
+:where(:root:not([data-lorvik-ui="bare"])) :is(h1, h2, h3, h4) {
+  margin: 1.15em 0 0.45em;
+  line-height: 1.25;
+  color: var(--fg);
+  font-weight: 600;
+}
+:where(:root:not([data-lorvik-ui="bare"])) :is(h1, h2, h3, h4):first-child { margin-top: 0; }
+:where(:root:not([data-lorvik-ui="bare"])) h1 { font-size: 1.25rem; }
+:where(:root:not([data-lorvik-ui="bare"])) h2 { font-size: 1.05rem; }
+:where(:root:not([data-lorvik-ui="bare"])) h3 { font-size: 0.95rem; }
+:where(:root:not([data-lorvik-ui="bare"])) p { margin: 0.55em 0; color: var(--fg-2); }
+:where(:root:not([data-lorvik-ui="bare"])) a { color: var(--accent); text-underline-offset: 2px; }
+:where(:root:not([data-lorvik-ui="bare"])) code {
+  font: 0.9em/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  background: var(--sunken);
+  padding: 1px 5px;
+  border-radius: var(--radius);
+}
+:where(:root:not([data-lorvik-ui="bare"])) pre {
+  margin: 0.75em 0;
+  padding: 12px;
+  overflow-x: auto;
+  background: var(--sunken);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+:where(:root:not([data-lorvik-ui="bare"])) pre code { background: transparent; padding: 0; }
+:where(:root:not([data-lorvik-ui="bare"])) table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.75em 0;
+  font-size: 0.92rem;
+}
+:where(:root:not([data-lorvik-ui="bare"])) th,
+:where(:root:not([data-lorvik-ui="bare"])) td {
+  padding: 7px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+:where(:root:not([data-lorvik-ui="bare"])) th {
+  color: var(--muted);
+  font-weight: 600;
+  border-bottom: 2px solid var(--fg);
+}
+:where(:root:not([data-lorvik-ui="bare"])) hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 16px 0;
+}
+:where(:root:not([data-lorvik-ui="bare"])) details {
+  margin: 10px 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  padding: 8px 12px;
+}
+:where(:root:not([data-lorvik-ui="bare"])) summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--fg);
+}
+.lvk-lead {
+  padding: 12px 14px;
+  margin: 0 0 14px;
+  font-size: 0.98rem;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius);
+}
+.lvk-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.lvk-kpi {
+  padding: 10px 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.lvk-kpi-value {
+  display: block;
+  font: 600 1.25rem/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--fg);
+}
+.lvk-kpi-label {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.lvk-grid,
+.lvk-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin: 12px 0;
+}
+.lvk-card,
+.lvk-option {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.lvk-option.recommended {
+  border: 2px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 6%, var(--bg));
+}
+.lvk-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: var(--radius);
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: var(--sunken);
+  color: var(--fg);
+}
+.lvk-badge.good { color: var(--good); background: color-mix(in srgb, var(--good) 14%, var(--panel)); }
+.lvk-badge.bad { color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, var(--panel)); }
+.lvk-badge.warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 16%, var(--panel)); }
+.lvk-badge.accent { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--panel)); }
+.lvk-good,
+.lvk-bad {
+  margin: 0;
+  padding: 6px 9px;
+  border-radius: var(--radius);
+  font-size: 0.88rem;
+}
+.lvk-good {
+  border-left: 3px solid var(--good);
+  background: color-mix(in srgb, var(--good) 9%, var(--panel));
+}
+.lvk-bad {
+  border-left: 3px solid var(--bad);
+  background: color-mix(in srgb, var(--bad) 9%, var(--panel));
+}
+.lvk-callout {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.lvk-callout.good { border-left-color: var(--good); }
+.lvk-callout.warn { border-left-color: var(--warn); }
+.lvk-callout.bad { border-left-color: var(--bad); }
+.lvk-flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+}
+.lvk-step {
+  padding: 8px 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-weight: 500;
+}
+.lvk-arrow { color: var(--muted); font-weight: 600; }
+.lvk-pick,
+button[data-lorvik-choice] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: auto;
+  padding: 7px 12px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--accent-fg);
+  font: 500 0.86rem/1.2 inherit;
+  cursor: pointer;
+}
+.lvk-pick:hover,
+button[data-lorvik-choice]:hover {
+  background: var(--fg);
+  border-color: var(--fg);
+  color: var(--panel);
+}
+.lvk-pick:focus-visible,
+button[data-lorvik-choice]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+</style>`
 
-export const PAGE_FRAME_PREFIX = `<meta http-equiv="Content-Security-Policy" content="${POLICY}">${HEIGHT_SCRIPT}`
+// The only code of ours in the frame: it reports the document height so the
+// parent can size the frame, and forwards clicks on [data-lorvik-choice] so a
+// visual question page can stage an option in the outer answer form without
+// ever submitting it. The body's bottom margin collapses through <html>, so it
+// is added to the measured height.
+const FRAME_SCRIPT = `<script>(function(){var d=document.documentElement;function s(){var b=document.body,h=d.getBoundingClientRect().height;if(b){h=Math.max(h,b.getBoundingClientRect().bottom+(parseFloat(getComputedStyle(b).marginBottom)||0)+scrollY)}parent.postMessage({lorvikPageHeight:Math.ceil(h)},'*')}addEventListener('load',s);var o=new ResizeObserver(s);o.observe(d);addEventListener('DOMContentLoaded',function(){if(document.body)o.observe(document.body)});addEventListener('click',function(e){var t=e.target&&e.target.closest?e.target.closest('[data-lorvik-choice]'):null;if(!t)return;var c=t.getAttribute('data-lorvik-choice');if(c)parent.postMessage({lorvikPickChoice:c},'*')})})()</script>`
+
+export const PAGE_FRAME_PREFIX = `<!DOCTYPE html><meta http-equiv="Content-Security-Policy" content="${POLICY}">${LORVIK_UI_STYLE}${FRAME_SCRIPT}`
 
 export const PAGE_MIN_HEIGHT = 240
 export const PAGE_MAX_HEIGHT = 4000
+export const CHOICE_MAX_LENGTH = 200
+
+const CONTROL_CHARS = /[\u0000-\u001f\u007f]/
 
 export function pageSrcdoc(html: string): string {
   return PAGE_FRAME_PREFIX + html
@@ -55,6 +306,38 @@ export function reportedHeight(data: unknown): number | null {
   const h = (data as Record<string, unknown>).lorvikPageHeight
   if (typeof h !== 'number' || !Number.isFinite(h)) return null
   return Math.min(PAGE_MAX_HEIGHT, Math.max(PAGE_MIN_HEIGHT, Math.ceil(h)))
+}
+
+/** The choice a frame message picks, or null for anything but exactly { lorvikPickChoice: clean non-empty string }. */
+export function reportedChoice(data: unknown): string | null {
+  if (typeof data !== 'object' || data === null || Array.isArray(data)) return null
+  const keys = Object.keys(data)
+  if (keys.length !== 1 || keys[0] !== 'lorvikPickChoice') return null
+  const raw = (data as Record<string, unknown>).lorvikPickChoice
+  if (typeof raw !== 'string' || CONTROL_CHARS.test(raw)) return null
+  const trimmed = raw.trim()
+  if (!trimmed || trimmed.length > CHOICE_MAX_LENGTH) return null
+  return trimmed
+}
+
+/** Resolves a short choice key (such as "B") against a question's declared choices when the match is unambiguous. */
+export function matchChoice(picked: string, choices?: readonly string[]): string {
+  const q = picked.trim()
+  if (!q || !choices?.length) return q
+  const exact = choices.find((c) => c === q)
+  if (exact !== undefined) return exact
+  const ql = q.toLowerCase()
+  const exactCI = choices.find((c) => c.toLowerCase() === ql)
+  if (exactCI !== undefined) return exactCI
+  if (!q.includes(':')) {
+    const prefixes = [`${ql}:`, `${ql})`, `${ql} -`]
+    const hits = choices.filter((c) => {
+      const cl = c.toLowerCase()
+      return prefixes.some((p) => cl.startsWith(p))
+    })
+    if (hits.length === 1) return hits[0]!
+  }
+  return q
 }
 
 export function pageSize(bytes: number): string {

@@ -2,7 +2,7 @@ import { reactive } from 'vue'
 import { ApiError, api, errorText } from '../lib/api'
 import { CARD_ACTIONS, cardActions, type CardActionId } from '../lib/cardActions'
 import { allowedMoves, stateWord } from '../lib/cards'
-import { canIn } from '../lib/roles'
+import { canHumanIn, canIn } from '../lib/roles'
 import type { Card, TransitionCard } from '../lib/types'
 import { useAction } from './useAction'
 import { useKeymap, type KeyLayer } from './useKeymap'
@@ -105,7 +105,9 @@ export async function runCardAction(id: CardActionId, t: CardTarget): Promise<vo
   )
   if (!ok || !read) return
   const card = read
-  const a = cardActions(card.kind, card.status, canIn(card.project, 'member'), !!card.parent).find((x) => x.id === id)
+  const a = cardActions(card.kind, card.status, canIn(card.project, 'member'), !!card.parent, {
+    canReopenStory: canHumanIn(card.project, 'reviewer'),
+  }).find((x) => x.id === id)
   if (!a) {
     const what = CARD_ACTIONS.find((x) => x.id === id)!.label.replace('…', '')
     say(`#${card.number}: ${what} is not offered on a ${card.kind} that is ${stateWord(card.kind, card.status, card.drop_reason, card.decision)}`, true)

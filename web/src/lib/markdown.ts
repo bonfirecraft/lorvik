@@ -2,12 +2,14 @@ import MarkdownIt from 'markdown-it'
 import type { Token } from 'markdown-it'
 import { router } from '../router'
 import { cardHref } from './panelLinks'
+import { installVisualMarkdown } from './visualMarkdown'
 
 // Rendering is sanitised by construction: html is false, so raw tags in the
 // source are escaped as text, and markdown-it's validateLink rejects
 // javascript:, vbscript:, file: and non-image data: URLs. The output is built
 // from tokens, never from concatenated source text.
 const md = new MarkdownIt({ html: false, linkify: true, breaks: true })
+installVisualMarkdown(md)
 
 const REF = /\[\[(card|note):(?:([a-z0-9][a-z0-9-]{0,62})\/)?([A-Za-z0-9][A-Za-z0-9_-]{0,63})\]\]/y
 

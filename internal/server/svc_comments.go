@@ -19,7 +19,7 @@ func (s *Service) CreateComment(ctx context.Context, slug string, number int64, 
 		return apitypes.Comment{}, err
 	}
 	var out domain.Comment
-	err = s.store.WithTx(ctx, func(tx Store) error {
+	err = s.withTx(ctx, func(tx Store) error {
 		proj, a, c, lerr := s.loadCardAlone(ctx, tx, p, slug, number)
 		if lerr != nil {
 			return lerr

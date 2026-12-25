@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { runCardAction } from '../../composables/useCardActions'
 import { cardActions } from '../../lib/cardActions'
-import { canIn } from '../../lib/roles'
+import { canHumanIn, canIn } from '../../lib/roles'
 import type { CardBrief } from '../../lib/types'
 
 // anchor is the tile the menu belongs to: it gets focus back when the menu
@@ -23,7 +23,9 @@ const entries = computed<Entry[]>(() => {
   return [
     { key: 'Enter', label: 'Open', run: () => emit('open', props.card.number) },
     { key: '', label: 'Open as page', run: () => emit('page', props.card.number) },
-    ...cardActions(props.card.kind, props.card.status, canIn(props.slug, 'member'), !!props.card.parent).map((a) => ({
+    ...cardActions(props.card.kind, props.card.status, canIn(props.slug, 'member'), !!props.card.parent, {
+      canReopenStory: canHumanIn(props.slug, 'reviewer'),
+    }).map((a) => ({
       key: a.key,
       label: a.label,
       run: () => void runCardAction(a.id, t),

@@ -208,7 +208,7 @@ func (r *routes) registerCards() {
 
 	type unlinkIn struct {
 		CardPath
-		Kind    string `path:"kind" enum:"blocks,relates,duplicates,applies"`
+		Kind    string `path:"kind" enum:"blocks,relates,duplicates,applies,fixes"`
 		To      int64  `path:"to" minimum:"1"`
 		Project string `query:"project" doc:"slug of the target's project when it is not the card's"`
 	}

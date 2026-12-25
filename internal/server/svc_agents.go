@@ -335,7 +335,7 @@ func (s *Service) CreateAgent(ctx context.Context, in apitypes.CreateAgent) (api
 	}
 	now := s.now()
 	var out apitypes.AgentCreated
-	err = s.store.WithTx(ctx, func(tx Store) error {
+	err = s.withTx(ctx, func(tx Store) error {
 		existing, err := tx.ListAgents(ctx, p.OrgID, in.Auto)
 		if err != nil {
 			return fmt.Errorf("list agents: %w", err)
@@ -432,7 +432,7 @@ func (s *Service) BindAgent(ctx context.Context, id domain.ID, slug string, in a
 		return apitypes.Agent{}, err
 	}
 	var out apitypes.Agent
-	err = s.store.WithTx(ctx, func(tx Store) error {
+	err = s.withTx(ctx, func(tx Store) error {
 		agent, err := s.lockManageableAgent(ctx, tx, p, id)
 		if err != nil {
 			return err
@@ -458,7 +458,7 @@ func (s *Service) UnbindAgent(ctx context.Context, id domain.ID, slug string) er
 	if err := p.requireWritable(); err != nil {
 		return err
 	}
-	return s.store.WithTx(ctx, func(tx Store) error {
+	return s.withTx(ctx, func(tx Store) error {
 		agent, err := s.lockManageableAgent(ctx, tx, p, id)
 		if err != nil {
 			return err
@@ -496,7 +496,7 @@ func (s *Service) UpdateAgent(ctx context.Context, id domain.ID, in apitypes.Upd
 		return apitypes.Agent{}, err
 	}
 	var out apitypes.Agent
-	err = s.store.WithTx(ctx, func(tx Store) error {
+	err = s.withTx(ctx, func(tx Store) error {
 		agent, err := s.lockManageableAgent(ctx, tx, p, id)
 		if err != nil {
 			return err
@@ -533,7 +533,7 @@ func (s *Service) ApproveAgent(ctx context.Context, id domain.ID) (apitypes.Agen
 		return apitypes.Agent{}, err
 	}
 	var out apitypes.Agent
-	err = s.store.WithTx(ctx, func(tx Store) error {
+	err = s.withTx(ctx, func(tx Store) error {
 		agent, err := s.lockAgent(ctx, tx, p, id)
 		if err != nil {
 			return err
@@ -571,7 +571,7 @@ func (s *Service) RevokeAgent(ctx context.Context, id domain.ID) error {
 	if err := p.requireWritable(); err != nil {
 		return err
 	}
-	return s.store.WithTx(ctx, func(tx Store) error {
+	return s.withTx(ctx, func(tx Store) error {
 		agent, err := s.lockManageableAgent(ctx, tx, p, id)
 		if err != nil {
 			return err
@@ -646,7 +646,7 @@ func (s *Service) RestoreAgent(ctx context.Context, id domain.ID) (apitypes.Agen
 		return apitypes.Agent{}, fmt.Errorf("load org: %w", err)
 	}
 	var out apitypes.Agent
-	err = s.store.WithTx(ctx, func(tx Store) error {
+	err = s.withTx(ctx, func(tx Store) error {
 		agent, err := s.lockManageableAgent(ctx, tx, p, id)
 		if err != nil {
 			return err
@@ -695,7 +695,7 @@ func (s *Service) RemoveAgent(ctx context.Context, id domain.ID) error {
 	if err := p.requireWritable(); err != nil {
 		return err
 	}
-	return s.store.WithTx(ctx, func(tx Store) error {
+	return s.withTx(ctx, func(tx Store) error {
 		agent, err := s.lockManageableAgent(ctx, tx, p, id)
 		if err != nil {
 			return err

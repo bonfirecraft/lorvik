@@ -44,9 +44,10 @@ function action(id: CardActionId): CardAction {
 }
 
 interface DecisionActions {
-  canDecide: boolean
-  isProposer: boolean
+  canDecide?: boolean
+  isProposer?: boolean
   dropReason?: DropReason
+  canReopenStory?: boolean
 }
 
 /**
@@ -75,8 +76,12 @@ export function cardActions(kind: CardKind, status: CardStatus, canMove: boolean
   const out: CardAction[] = []
   if (m.includes('working')) out.push(action('start'))
   if (m.includes('ready')) {
-    const ready = action('ready')
-    out.push(isClosed(status) ? { ...ready, label: ready.reopenLabel! } : ready)
+    // Reopening a closed story is restricted to human reviewers on the server.
+    const canReopen = decision?.canReopenStory ?? decision?.canDecide
+    if (kind !== 'story' || !isClosed(status) || canReopen) {
+      const ready = action('ready')
+      out.push(isClosed(status) ? { ...ready, label: ready.reopenLabel! } : ready)
+    }
   }
   if (m.includes('waiting')) out.push(action('wait'))
   if (m.includes('backlog')) out.push(action('backlog'))

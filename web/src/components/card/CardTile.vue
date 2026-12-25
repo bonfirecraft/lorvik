@@ -2,8 +2,11 @@
 import { computed } from 'vue'
 import { actorName, holderChat } from '../../lib/actors'
 import { decisionWord } from '../../lib/cards'
+import { diffSummary } from '../../lib/gitFormat'
 import type { CardBrief } from '../../lib/types'
 import IconPage from '~icons/lucide/app-window'
+import IconImage from '~icons/lucide/image'
+import IconShieldCheck from '~icons/lucide/shield-check'
 import ActorName from '../ActorName.vue'
 import KindBadge from '../KindBadge.vue'
 import CardLink from './CardLink.vue'
@@ -35,6 +38,7 @@ const holderTitle = computed(() => {
 })
 const isDecision = computed(() => props.card.kind === 'decision')
 const parentTitle = computed(() => (props.card.parent ? props.stories?.get(props.card.parent) : undefined))
+const gitDiff = computed(() => diffSummary(props.card.git))
 </script>
 
 <template>
@@ -51,7 +55,9 @@ const parentTitle = computed(() => (props.card.parent ? props.stories?.get(props
       <div class="flex items-center gap-2 text-sm">
         <span class="ident text-muted">#{{ card.number }}</span>
         <KindBadge v-if="card.kind !== 'task'" class="badge-tight" :kind="card.kind" :title="isDecision ? 'Decision' : card.kind === 'story' ? 'Story' : undefined">{{ isDecision ? decisionWord(card.status, card.drop_reason, card.decision) : card.kind }}</KindBadge>
+        <span v-if="card.verify" class="badge badge-tight inline-flex items-center gap-1" title="Story verification gate"><IconShieldCheck class="h-3 w-3" aria-hidden="true" />verify</span>
         <span v-if="card.page_bytes" class="inline-flex text-muted" title="Has a page"><IconPage class="h-3.5 w-3.5" aria-hidden="true" /><span class="sr-only">Has a page</span></span>
+        <span v-if="card.attachment_count" class="inline-flex items-center gap-0.5 text-xs text-muted" :title="`${card.attachment_count} attachment(s)`"><IconImage class="h-3.5 w-3.5" aria-hidden="true" />{{ card.attachment_count }}</span>
         <span v-if="newReply" class="badge badge-tight badge-question" title="Someone replied since you last opened this card">New reply</span>
         <span class="ml-auto"><PriorityBadge v-if="card.priority !== 'normal'" class="badge-tight" :priority="card.priority" /></span>
       </div>
@@ -60,10 +66,11 @@ const parentTitle = computed(() => (props.card.parent ? props.stories?.get(props
         <span v-if="parentTitle" class="truncate">{{ parentTitle }}</span>
       </div>
       <div class="mt-2 text-base leading-snug font-medium break-words">{{ card.title }}</div>
-      <div v-if="card.lane || card.branch || holder" class="mt-3 space-y-2">
-        <div v-if="card.lane || card.branch" class="flex flex-wrap items-center gap-2 text-sm text-muted">
+      <div v-if="card.lane || card.branch || gitDiff || holder" class="mt-3 space-y-2">
+        <div v-if="card.lane || card.branch || gitDiff" class="flex flex-wrap items-center gap-2 text-sm text-muted">
           <span v-if="card.lane" class="badge badge-tight" title="Lane: one working card at a time">{{ card.lane }}</span>
           <span v-if="card.branch" class="font-mono break-all" title="Git branch">{{ card.branch }}</span>
+          <span v-if="gitDiff" class="font-mono text-xs" title="Git diff summary">{{ gitDiff }}</span>
         </div>
         <div v-if="holder" class="flex items-center gap-1.5 text-sm text-muted" :title="holderTitle">
           <span v-if="card.claim" class="swatch h-2 w-2" style="--c: var(--color-accent)" aria-hidden="true"></span>

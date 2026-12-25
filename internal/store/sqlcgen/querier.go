@@ -22,6 +22,7 @@ type Querier interface {
 	// in the session.
 	CardsCreatedInSession(ctx context.Context, arg CardsCreatedInSessionParams) ([]int64, error)
 	ClaimRequestKey(ctx context.Context, arg ClaimRequestKeyParams) (int64, error)
+	CountCardAttachments(ctx context.Context, cardID int64) (int64, error)
 	CountCardsByStatus(ctx context.Context, projectID int64) ([]CountCardsByStatusRow, error)
 	// The same candidates as NextReadyCard, but only those held back by a working
 	// card or live lock in their lane, counted per lane.
@@ -43,6 +44,7 @@ type Querier interface {
 	CreateToken(ctx context.Context, arg CreateTokenParams) (Token, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
 	DeleteAgentJoinRule(ctx context.Context, arg DeleteAgentJoinRuleParams) error
+	DeleteCardAttachment(ctx context.Context, arg DeleteCardAttachmentParams) (int64, error)
 	DeleteCardPage(ctx context.Context, cardID int64) error
 	DeleteCardSubscription(ctx context.Context, arg DeleteCardSubscriptionParams) error
 	// Deletes the subscriptions on cards done or dropped before closed_before, or gone. A
@@ -54,6 +56,8 @@ type Querier interface {
 	DeleteIdentity(ctx context.Context, arg DeleteIdentityParams) (int64, error)
 	DeleteLock(ctx context.Context, id int64) (int64, error)
 	DeleteNotePage(ctx context.Context, noteID int64) error
+	DeletePushSubscription(ctx context.Context, arg DeletePushSubscriptionParams) (int64, error)
+	DeletePushSubscriptionByEndpoint(ctx context.Context, arg DeletePushSubscriptionByEndpointParams) error
 	DeleteRefs(ctx context.Context, sourceID int64) error
 	// Takes back a grant only while it is still alive and past its end, so one
 	// extended or taken back meanwhile is left alone.
@@ -68,6 +72,7 @@ type Querier interface {
 	GetAgentSessionGrant(ctx context.Context, arg GetAgentSessionGrantParams) (AgentSessionGrant, error)
 	GetAgents(ctx context.Context, ids []int64) ([]Agent, error)
 	GetCard(ctx context.Context, id int64) (Card, error)
+	GetCardAttachment(ctx context.Context, arg GetCardAttachmentParams) (CardAttachment, error)
 	GetCardByNumber(ctx context.Context, arg GetCardByNumberParams) (Card, error)
 	GetCardPage(ctx context.Context, cardID int64) (string, error)
 	// page is the page at that version: the first kept page at or after it, else the current one.
@@ -91,12 +96,15 @@ type Querier interface {
 	GetProjectMember(ctx context.Context, arg GetProjectMemberParams) (ProjectMember, error)
 	GetProjectNoteBySlug(ctx context.Context, arg GetProjectNoteBySlugParams) (Note, error)
 	GetRequestKey(ctx context.Context, arg GetRequestKeyParams) (RequestKey, error)
+	GetServerKey(ctx context.Context, name string) (ServerKey, error)
 	GetToken(ctx context.Context, id int64) (Token, error)
 	GetTokenByHash(ctx context.Context, hash []byte) (Token, error)
 	GetUser(ctx context.Context, id int64) (User, error)
 	GetUsers(ctx context.Context, ids []int64) ([]User, error)
+	GetWebhook(ctx context.Context, arg GetWebhookParams) (Webhook, error)
 	HasProjectMembership(ctx context.Context, arg HasProjectMembershipParams) (bool, error)
 	InsertCard(ctx context.Context, arg InsertCardParams) (Card, error)
+	InsertCardAttachment(ctx context.Context, arg InsertCardAttachmentParams) (InsertCardAttachmentRow, error)
 	// Adds the subscription unless the chat already has one to the card. No unique index
 	// backs this, so two concurrent calls may both insert; DeleteCardSubscription removes
 	// every match and ListCardSubscriptions groups them.
@@ -104,13 +112,16 @@ type Querier interface {
 	InsertEvent(ctx context.Context, arg InsertEventParams) error
 	InsertLock(ctx context.Context, arg InsertLockParams) (int64, error)
 	InsertNote(ctx context.Context, arg InsertNoteParams) (Note, error)
+	InsertPushSubscription(ctx context.Context, arg InsertPushSubscriptionParams) (PushSubscription, error)
 	InsertRefs(ctx context.Context, arg InsertRefsParams) error
+	InsertWebhook(ctx context.Context, arg InsertWebhookParams) (Webhook, error)
 	LatestComment(ctx context.Context, cardID int64) (Comment, error)
 	// The last event in feed order that the reader may get, under the project
 	// and audience rules of the feed queries, so a cursor set to it skips
 	// nothing of theirs and says nothing about events they may not get. No row
 	// when there is none.
 	LatestEventPosition(ctx context.Context, arg LatestEventPositionParams) ([]LatestEventPositionRow, error)
+	ListActiveWebhooks(ctx context.Context, orgID int64) ([]Webhook, error)
 	// An agent's request to join a project is a pending row for the agent,
 	// decided by its owner, the row's granted_by_user_id.
 	ListAgentRequests(ctx context.Context, arg ListAgentRequestsParams) ([]ProjectMember, error)
@@ -119,6 +130,7 @@ type Querier interface {
 	ListAgentSessionsByLabel(ctx context.Context, arg ListAgentSessionsByLabelParams) ([]AgentSession, error)
 	ListAgents(ctx context.Context, arg ListAgentsParams) ([]Agent, error)
 	ListBlockers(ctx context.Context, arg ListBlockersParams) ([]Card, error)
+	ListCardAttachmentsMeta(ctx context.Context, cardID int64) ([]ListCardAttachmentsMetaRow, error)
 	ListCardLinks(ctx context.Context, cardID int64) ([]CardLink, error)
 	// Without bodies or pages: a list names versions, GetCardRevision reads one.
 	ListCardRevisions(ctx context.Context, arg ListCardRevisionsParams) ([]ListCardRevisionsRow, error)
@@ -176,10 +188,13 @@ type Querier interface {
 	ListOpenCardsAssignedTo(ctx context.Context, arg ListOpenCardsAssignedToParams) ([]Card, error)
 	// Alive rows and the pending ones: invitations and requests to join.
 	ListOpenMembershipsForActor(ctx context.Context, arg ListOpenMembershipsForActorParams) ([]Membership, error)
+	ListOrgPushSubscriptions(ctx context.Context, orgID int64) ([]PushSubscription, error)
 	ListOrgs(ctx context.Context) ([]Org, error)
 	ListProjectMembersForActor(ctx context.Context, arg ListProjectMembersForActorParams) ([]ProjectMember, error)
 	ListProjects(ctx context.Context, orgID int64) ([]Project, error)
 	ListReplies(ctx context.Context, arg ListRepliesParams) ([]ListRepliesRow, error)
+	ListUserPushSubscriptions(ctx context.Context, arg ListUserPushSubscriptionsParams) ([]PushSubscription, error)
+	ListWebhooks(ctx context.Context, orgID int64) ([]Webhook, error)
 	// FOR UPDATE serializes the decisions that read an agent's status and write
 	// it back (approve, revoke, restore, remove) or act on it (minting a token).
 	LockAgent(ctx context.Context, id int64) (Agent, error)
@@ -226,6 +241,8 @@ type Querier interface {
 	PutMembership(ctx context.Context, arg PutMembershipParams) (Membership, error)
 	PutNotePage(ctx context.Context, arg PutNotePageParams) error
 	PutProjectMember(ctx context.Context, arg PutProjectMemberParams) (ProjectMember, error)
+	PutServerKey(ctx context.Context, arg PutServerKeyParams) (ServerKey, error)
+	RecordWebhookDelivery(ctx context.Context, arg RecordWebhookDeliveryParams) error
 	RemoveCardLink(ctx context.Context, arg RemoveCardLinkParams) (int64, error)
 	// Only rows inside the second half of their lease are touched; expires_at is
 	// not indexed, so the update is heap-only. any_session is false for an
@@ -264,6 +281,7 @@ type Querier interface {
 	UpdateProject(ctx context.Context, arg UpdateProjectParams) (Project, error)
 	UpdateToken(ctx context.Context, arg UpdateTokenParams) error
 	UpdateUser(ctx context.Context, arg UpdateUserParams) (User, error)
+	UpdateWebhook(ctx context.Context, arg UpdateWebhookParams) (Webhook, error)
 	// Invitations are pending rows with a granter; a withdrawn one is removed.
 	WithdrawInvitations(ctx context.Context, arg WithdrawInvitationsParams) error
 }

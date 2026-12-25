@@ -66,6 +66,11 @@ type fakeStore struct {
 
 	requestKeys map[requestKeyID]domain.RequestKey
 
+	attachments map[domain.ID]domain.Attachment
+	webhooks    map[domain.ID]*domain.Webhook
+	serverKeys  map[string]domain.ServerKey
+	pushSubs    map[domain.ID]domain.PushSubscription
+
 	// endingAnnounced is claims.ending_announced_for, by card.
 	endingAnnounced map[domain.ID]time.Time
 
@@ -98,6 +103,10 @@ func newFakeStore() *fakeStore {
 		reads: map[string]domain.CardRead{}, notes: map[domain.ID]*domain.Note{},
 		cardPages: map[domain.ID]string{}, notePages: map[domain.ID]string{},
 		requestKeys: map[requestKeyID]domain.RequestKey{},
+		attachments: map[domain.ID]domain.Attachment{},
+		webhooks:    map[domain.ID]*domain.Webhook{},
+		serverKeys:  map[string]domain.ServerKey{},
+		pushSubs:    map[domain.ID]domain.PushSubscription{},
 	}
 }
 
@@ -1224,6 +1233,18 @@ func (f *fakeStore) laneBusy(c *domain.Card, now time.Time) bool {
 	return false
 }
 
+func (f *fakeStore) verifyBlocked(c *domain.Card) bool {
+	if !c.Verify || c.ParentID == nil {
+		return false
+	}
+	for _, s := range f.cards {
+		if s.ParentID != nil && *s.ParentID == *c.ParentID && !s.Verify && s.Status.Open() {
+			return true
+		}
+	}
+	return false
+}
+
 func (f *fakeStore) CountOnBusyLanes(_ context.Context, projectID domain.ID, actor domain.ActorRef, now time.Time) ([]query.LaneCount, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -1232,7 +1253,7 @@ func (f *fakeStore) CountOnBusyLanes(_ context.Context, projectID domain.ID, act
 		if c.ProjectID != projectID || c.Status != domain.StatusReady || c.Kind != domain.KindTask || !f.laneBusy(c, now) {
 			continue
 		}
-		if _, claimed := f.claims[c.ID]; claimed || f.blocked(c.ID) || (c.Assignee != nil && *c.Assignee != actor) {
+		if _, claimed := f.claims[c.ID]; claimed || f.blocked(c.ID) || f.verifyBlocked(c) || (c.Assignee != nil && *c.Assignee != actor) {
 			continue
 		}
 		if c.ParentID != nil {
@@ -1257,7 +1278,7 @@ func (f *fakeStore) NextReady(_ context.Context, projectID domain.ID, actor doma
 		if c.ProjectID != projectID || c.Status != domain.StatusReady || c.Kind != domain.KindTask {
 			continue
 		}
-		if _, claimed := f.claims[c.ID]; claimed || f.blocked(c.ID) {
+		if _, claimed := f.claims[c.ID]; claimed || f.blocked(c.ID) || f.verifyBlocked(c) {
 			continue
 		}
 		if c.Assignee != nil && *c.Assignee != actor {
@@ -2464,4 +2485,206 @@ func (f *fakeStore) DeleteCardSubscriptionsOfClosedCards(_ context.Context, clos
 		return c.Status.Terminal() && closedAt.Before(closedBefore)
 	})
 	return before - len(f.subscriptions), nil
+}
+
+func (f *fakeStore) CreateAttachment(_ context.Context, a domain.Attachment) (domain.Attachment, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	cp := a
+	cp.Data = slices.Clone(a.Data)
+	f.attachments[a.ID] = cp
+	meta := cp
+	meta.Data = nil
+	return meta, nil
+}
+
+func (f *fakeStore) GetAttachment(_ context.Context, cardID, id domain.ID) (domain.Attachment, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	a, ok := f.attachments[id]
+	if !ok || a.CardID != cardID {
+		return domain.Attachment{}, notFound("attachment")
+	}
+	a.Data = slices.Clone(a.Data)
+	return a, nil
+}
+
+func (f *fakeStore) ListAttachmentsMeta(_ context.Context, cardID domain.ID) ([]domain.Attachment, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []domain.Attachment
+	for _, a := range f.attachments {
+		if a.CardID == cardID {
+			a.Data = nil
+			out = append(out, a)
+		}
+	}
+	slices.SortFunc(out, func(a, b domain.Attachment) int { return cmp.Compare(a.ID, b.ID) })
+	return out, nil
+}
+
+func (f *fakeStore) CountAttachments(_ context.Context, cardID domain.ID) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	n := 0
+	for _, a := range f.attachments {
+		if a.CardID == cardID {
+			n++
+		}
+	}
+	return n, nil
+}
+
+func (f *fakeStore) DeleteAttachment(_ context.Context, cardID, id domain.ID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	a, ok := f.attachments[id]
+	if !ok || a.CardID != cardID {
+		return notFound("attachment")
+	}
+	delete(f.attachments, id)
+	return nil
+}
+
+func (f *fakeStore) CreateWebhook(_ context.Context, w domain.Webhook) (domain.Webhook, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	cp := w
+	cp.Events = slices.Clone(w.Events)
+	f.webhooks[w.ID] = &cp
+	return cp, nil
+}
+
+func (f *fakeStore) GetWebhook(_ context.Context, orgID, id domain.ID) (domain.Webhook, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	w, ok := f.webhooks[id]
+	if !ok || w.OrgID != orgID {
+		return domain.Webhook{}, notFound("webhook")
+	}
+	cp := *w
+	cp.Events = slices.Clone(w.Events)
+	return cp, nil
+}
+
+func (f *fakeStore) ListWebhooks(_ context.Context, orgID domain.ID) ([]domain.Webhook, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []domain.Webhook
+	for _, w := range f.webhooks {
+		if w.OrgID == orgID && w.Status > domain.RecordDeleted {
+			cp := *w
+			cp.Events = slices.Clone(w.Events)
+			out = append(out, cp)
+		}
+	}
+	slices.SortFunc(out, func(a, b domain.Webhook) int { return cmp.Compare(a.ID, b.ID) })
+	return out, nil
+}
+
+func (f *fakeStore) ListActiveWebhooks(_ context.Context, orgID domain.ID) ([]domain.Webhook, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []domain.Webhook
+	for _, w := range f.webhooks {
+		if w.OrgID == orgID && w.Status.Alive() {
+			cp := *w
+			cp.Events = slices.Clone(w.Events)
+			out = append(out, cp)
+		}
+	}
+	slices.SortFunc(out, func(a, b domain.Webhook) int { return cmp.Compare(a.ID, b.ID) })
+	return out, nil
+}
+
+func (f *fakeStore) UpdateWebhook(_ context.Context, w domain.Webhook) (domain.Webhook, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	cur, ok := f.webhooks[w.ID]
+	if !ok || cur.OrgID != w.OrgID {
+		return domain.Webhook{}, notFound("webhook")
+	}
+	cur.Name, cur.URL, cur.Secret, cur.Preset, cur.Status = w.Name, w.URL, w.Secret, w.Preset, w.Status
+	cur.FailureCount, cur.LastError = w.FailureCount, w.LastError
+	cur.ProjectID, cur.Events, cur.Template, cur.UpdatedAt = w.ProjectID, slices.Clone(w.Events), w.Template, w.UpdatedAt
+	cp := *cur
+	cp.Events = slices.Clone(cur.Events)
+	return cp, nil
+}
+
+func (f *fakeStore) RecordWebhookDelivery(_ context.Context, orgID, id domain.ID, failures, statusCode int, firedAt time.Time, errMsg string, status domain.RecordStatus, updatedAt time.Time) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	cur, ok := f.webhooks[id]
+	if !ok || cur.OrgID != orgID {
+		return notFound("webhook")
+	}
+	t := firedAt
+	cur.FailureCount, cur.LastStatus, cur.LastFiredAt, cur.LastError, cur.Status, cur.UpdatedAt = failures, statusCode, &t, errMsg, status, updatedAt
+	return nil
+}
+
+func (f *fakeStore) GetOrPutServerKey(_ context.Context, k domain.ServerKey) (domain.ServerKey, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if cur, ok := f.serverKeys[k.Name]; ok {
+		return cur, nil
+	}
+	f.serverKeys[k.Name] = k
+	return k, nil
+}
+
+func (f *fakeStore) CreatePushSubscription(_ context.Context, p domain.PushSubscription) (domain.PushSubscription, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.pushSubs[p.ID] = p
+	return p, nil
+}
+
+func (f *fakeStore) ListUserPushSubscriptions(_ context.Context, orgID, userID domain.ID) ([]domain.PushSubscription, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []domain.PushSubscription
+	for _, p := range f.pushSubs {
+		if p.OrgID == orgID && p.UserID == userID {
+			out = append(out, p)
+		}
+	}
+	slices.SortFunc(out, func(a, b domain.PushSubscription) int { return cmp.Compare(a.ID, b.ID) })
+	return out, nil
+}
+
+func (f *fakeStore) ListOrgPushSubscriptions(_ context.Context, orgID domain.ID) ([]domain.PushSubscription, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []domain.PushSubscription
+	for _, p := range f.pushSubs {
+		if p.OrgID == orgID {
+			out = append(out, p)
+		}
+	}
+	slices.SortFunc(out, func(a, b domain.PushSubscription) int { return cmp.Compare(a.ID, b.ID) })
+	return out, nil
+}
+
+func (f *fakeStore) DeletePushSubscription(_ context.Context, orgID, userID, id domain.ID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	p, ok := f.pushSubs[id]
+	if !ok || p.OrgID != orgID || p.UserID != userID {
+		return notFound("push subscription")
+	}
+	delete(f.pushSubs, id)
+	return nil
+}
+
+func (f *fakeStore) DeletePushSubscriptionByEndpoint(_ context.Context, orgID domain.ID, endpoint string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for id, p := range f.pushSubs {
+		if p.OrgID == orgID && p.Endpoint == endpoint {
+			delete(f.pushSubs, id)
+		}
+	}
+	return nil
 }

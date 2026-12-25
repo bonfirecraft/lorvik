@@ -1,10 +1,22 @@
 <script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useModalDialog } from '../composables/useModalDialog'
-import { pageSrcdoc } from '../lib/pageFrame'
+import { pageSrcdoc, reportedChoice } from '../lib/pageFrame'
 import IconMinimize from '~icons/lucide/minimize-2'
 
 defineProps<{ html: string; label: string }>()
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: []; pickChoice: [choice: string] }>()
+
+const frame = ref<HTMLIFrameElement | null>(null)
+
+function onMessage(e: MessageEvent): void {
+  if (!frame.value || e.source !== frame.value.contentWindow) return
+  const choice = reportedChoice(e.data)
+  if (choice !== null) emit('pickChoice', choice)
+}
+
+onMounted(() => window.addEventListener('message', onMessage))
+onBeforeUnmount(() => window.removeEventListener('message', onMessage))
 
 // A modal dialog over the card panel: Escape closes this one only, and the
 // keymap treats it as a dialog layer so card keys stay off.
@@ -25,6 +37,6 @@ const { dialog, dialogEvents } = useModalDialog(() => emit('close'), { focus: ()
         <kbd class="kbd">Esc</kbd><IconMinimize />Collapse
       </button>
     </div>
-    <iframe class="block w-full flex-1 border-0 bg-white" sandbox="allow-scripts" referrerpolicy="no-referrer" :title="label" :srcdoc="pageSrcdoc(html)"></iframe>
+    <iframe ref="frame" class="block w-full flex-1 border-0 bg-panel" sandbox="allow-scripts" referrerpolicy="no-referrer" :title="label" :srcdoc="pageSrcdoc(html)"></iframe>
   </dialog>
 </template>

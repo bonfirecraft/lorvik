@@ -11,6 +11,7 @@ import DutyForm from '../components/DutyForm.vue'
 import TimeAgo from '../components/TimeAgo.vue'
 import RightsChecks from '../components/RightsChecks.vue'
 import RightsGrid from '../components/RightsGrid.vue'
+import NotificationsSection from '../components/NotificationsSection.vue'
 import { actorName, chatLabel } from '../lib/actors'
 import { allPages, api, startGitHubLink, type ProblemText } from '../lib/api'
 import { auth } from '../lib/auth'
@@ -640,6 +641,8 @@ onMounted(() => {
         </ul>
       </template>
     </section>
+
+    <NotificationsSection />
 
     <section v-if="githubOn || linkNotice || linkProblem || auth.me?.user">
       <h2 class="h2">Your sign-in</h2>

@@ -6,7 +6,7 @@ export type CardKind = 'task' | 'question' | 'story' | 'decision'
 export type CardStatus = 'backlog' | 'ready' | 'working' | 'waiting' | 'done' | 'dropped'
 export type DropReason = 'obsolete' | 'duplicate' | 'wontfix' | 'rejected' | 'revoked' | 'superseded'
 export type Priority = 'low' | 'normal' | 'high' | 'urgent'
-export type LinkKind = 'blocks' | 'relates' | 'duplicates' | 'supersedes' | 'applies'
+export type LinkKind = 'blocks' | 'relates' | 'duplicates' | 'supersedes' | 'applies' | 'fixes'
 export type Concurrency = 'parallel' | 'serial'
 export type Role = 'viewer' | 'member' | 'reviewer' | 'admin' | 'owner'
 
@@ -330,8 +330,49 @@ export interface CardBrief {
   behalf?: Behalf
   /** Size of the card's HTML page in bytes; absent when it has none. */
   page_bytes?: number
+  verify?: boolean
+  attachment_count?: number
+  git?: GitInfo
   updated_at: string
   closed_at?: string
+}
+
+export interface ExternalLink {
+  kind: 'review' | 'commit' | 'ci' | 'preview' | 'other'
+  url: string
+  label?: string
+}
+
+export interface GitInfo {
+  base_commit?: string
+  head_commit?: string
+  commit_count?: number
+  additions?: number
+  deletions?: number
+  files_touched?: string[]
+  links?: ExternalLink[]
+}
+
+export interface FileOverlap {
+  card: number
+  title: string
+  status: CardStatus
+  files: string[]
+}
+
+export interface Attachment {
+  id: string
+  card: number
+  file_name: string
+  mime_type: string
+  byte_size: number
+  created_by: Actor
+  created_at: string
+}
+
+export interface CreateAttachment {
+  file_name: string
+  data_base64: string
 }
 
 export interface Comment {
@@ -352,7 +393,7 @@ export interface Reply {
 export type ReplyList = Page<Reply>
 
 export interface Subject {
-  type: 'card' | 'note' | 'project' | 'agent' | 'membership' | 'token'
+  type: 'card' | 'note' | 'project' | 'agent' | 'membership' | 'token' | 'lock' | 'webhook'
   id: string
   number?: number
 }
@@ -442,6 +483,9 @@ export interface Card {
   title: string
   body?: string
   page_bytes?: number
+  verify?: boolean
+  attachment_count?: number
+  git?: GitInfo
   parent?: number
   priority: Priority
   assignee?: Actor
@@ -462,6 +506,8 @@ export interface Card {
   comment?: Comment
   events?: LorvikEvent[]
   blocked_by?: CardBrief[]
+  attachments?: Attachment[]
+  file_overlaps?: FileOverlap[]
 }
 
 /** The paging part of every list response. next/prev are opaque cursors; remaining is capped at 100. */
@@ -600,6 +646,8 @@ export interface CreateCard {
   parent?: number
   priority?: Priority
   status?: 'backlog' | 'ready'
+  verify?: boolean
+  git?: GitInfo
 }
 
 /** Fields omitted are unchanged; an empty string clears branch or lane. */
@@ -607,6 +655,14 @@ export interface UpdateCard {
   version: number
   branch?: string
   lane?: string
+  verify?: boolean
+  git?: GitInfo
+}
+
+export interface LinkCards {
+  kind: LinkKind
+  to: number
+  project?: string
 }
 
 export interface CreateProject {
@@ -689,4 +745,147 @@ export interface CreateToken {
   scope?: 'read' | 'write'
   expires_in?: string
   agent?: string
+}
+
+export type WebhookPreset = 'generic' | 'slack' | 'discord' | 'telegram' | 'ntfy' | 'custom'
+
+export interface Webhook {
+  id: string
+  name: string
+  url: string
+  project?: string
+  preset: WebhookPreset
+  events: string[]
+  template?: string
+  status: 'active' | 'suspended' | 'deleted'
+  has_secret: boolean
+  failure_count: number
+  last_status?: number
+  last_fired_at?: string
+  last_error?: string
+  created_at: string
+  updated_at: string
+}
+
+export interface CreateWebhook {
+  name: string
+  url: string
+  secret?: string
+  project?: string
+  preset: WebhookPreset
+  events: string[]
+  template?: string
+}
+
+export interface UpdateWebhook {
+  name?: string
+  url?: string
+  secret?: string
+  project?: string
+  preset?: WebhookPreset
+  events?: string[]
+  template?: string
+  status?: 'active' | 'suspended'
+}
+
+export interface WebhookList {
+  items: Webhook[]
+}
+
+export interface WebhookTestResult {
+  ok: boolean
+  status_code?: number
+  error?: string
+  duration_ms: number
+}
+
+export interface VAPIDPublicKey {
+  public_key: string
+}
+
+export interface CreatePushSubscription {
+  endpoint: string
+  p256dh: string
+  auth: string
+}
+
+export interface PushSubscriptionItem {
+  id: string
+  endpoint: string
+  created_at: string
+}
+
+export interface PushSubscriptionList {
+  items: PushSubscriptionItem[]
+}
+
+export type PulseWindow = '24h' | '7d' | '30d' | '90d'
+
+export interface PulseSummary {
+  cards_completed: number
+  stories_completed: number
+  median_cycle_hours: number
+  median_wait_hours: number
+  median_question_hours: number
+  active_share_pct: number
+  waiting_share_pct: number
+  blocked_share_pct: number
+  claim_expiry_rate_pct: number
+  reopen_count: number
+  bugs_filed: number
+  human_attention_events: number
+}
+
+export interface ThrashingCard {
+  project: string
+  number: number
+  title: string
+  status: CardStatus
+  reason: string
+  reopens: number
+  expired_claims: number
+  waiting_bounces: number
+  comments: number
+}
+
+export interface ActorPulse {
+  actor: Actor
+  harness?: string
+  completed: number
+  questions_asked: number
+  expired_claims: number
+  reopened: number
+  median_cycle_hours: number
+}
+
+export interface TimelineSegment {
+  state: 'ready' | 'working' | 'waiting' | 'verify' | 'done'
+  hours: number
+  pct: number
+}
+
+export interface StoryTimeline {
+  project: string
+  number: number
+  title: string
+  status: CardStatus
+  started_at: string
+  ended_at: string
+  total_hours: number
+  segments: TimelineSegment[]
+  has_verify: boolean
+  verify_state?: CardStatus
+}
+
+export interface Pulse {
+  window: PulseWindow
+  project: string
+  generated_at: string
+  summary: PulseSummary
+  thrashing_cards: ThrashingCard[]
+  actor_scorecard: ActorPulse[]
+  story_timelines: StoryTimeline[]
+  decisions_open: number
+  open_questions: number
+  stalled_claims: number
 }

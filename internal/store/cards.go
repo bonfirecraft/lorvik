@@ -28,10 +28,12 @@ func (s *Store) CreateCard(ctx context.Context, c domain.Card) (domain.Card, err
 			ID: int64(c.ID), OrgID: int64(c.OrgID), ProjectID: int64(c.ProjectID), Number: number,
 			ParentID: idPtr(c.ParentID), Kind: int16(c.Kind), Status: int16(c.Status), DropReason: cols.dropReason,
 			Priority: int16(c.Priority), CreatedByKind: int16(c.CreatedBy.Kind), CreatedByID: int64(c.CreatedBy.ID),
-			AssigneeKind: ak, AssigneeID: aid, AnswerRelayed: cols.relayed, ForPerson: cols.forPerson, AnsweredByKind: cols.answeredByKind, AnsweredByID: cols.answeredByID,
+			AssigneeKind: ak, AssigneeID: aid, AnswerRelayed: cols.relayed, ForPerson: cols.forPerson, Verify: c.Verify,
+			AnsweredByKind: cols.answeredByKind, AnsweredByID: cols.answeredByID,
 			AnsweredAt: cols.answeredAt, ClosedAt: c.ClosedAt, CreatedAt: c.CreatedAt,
-			Title: c.Title, Body: c.Body, PageBytes: int32(c.PageBytes), QuestionChoices: cols.choices, Answer: cols.answer,
-			Branch: cols.branch, Lane: cols.lane,
+			Title: c.Title, Body: c.Body, PageBytes: int32(c.PageBytes), AttachmentCount: int32(c.AttachmentCount),
+			QuestionChoices: cols.choices, Answer: cols.answer,
+			Branch: cols.branch, Lane: cols.lane, GitInfo: cols.gitInfo,
 		})
 		if err != nil {
 			return wrap(op, err)
@@ -361,13 +363,15 @@ func (s *Store) UpdateCard(ctx context.Context, c domain.Card, expectedVersion i
 	row, err := s.q.UpdateCard(ctx, sqlcgen.UpdateCardParams{
 		ID: int64(c.ID), ExpectedVersion: expectedVersion,
 		Status: int16(c.Status), DropReason: cols.dropReason, Priority: int16(c.Priority), ParentID: idPtr(c.ParentID),
-		AssigneeKind: ak, AssigneeID: aid, AnswerRelayed: cols.relayed, ForPerson: cols.forPerson, AnsweredByKind: cols.answeredByKind, AnsweredByID: cols.answeredByID,
+		AssigneeKind: ak, AssigneeID: aid, AnswerRelayed: cols.relayed, ForPerson: cols.forPerson, Verify: c.Verify,
+		AnsweredByKind: cols.answeredByKind, AnsweredByID: cols.answeredByID,
 		AnsweredAt: cols.answeredAt, ClosedAt: c.ClosedAt, UpdatedAt: c.UpdatedAt,
 		BehalfUserID: cols.behalfUserID, BehalfAgentID: cols.behalfAgentID, BehalfKeptAt: cols.behalfKeptAt, BehalfReason: cols.behalfReason, BehalfSession: cols.behalfSession,
-		Title: c.Title, Body: c.Body, PageBytes: int32(c.PageBytes), QuestionChoices: cols.choices, Answer: cols.answer,
+		Title: c.Title, Body: c.Body, PageBytes: int32(c.PageBytes), AttachmentCount: int32(c.AttachmentCount),
+		QuestionChoices: cols.choices, Answer: cols.answer,
 		Branch: cols.branch, Lane: cols.lane,
 		FoldedInto: cols.foldedInto, FoldedAt: cols.foldedAt, FoldedByKind: cols.foldedByKind, FoldedByID: cols.foldedByID,
-		ClosingNote: optText(c.ClosingNote),
+		ClosingNote: optText(c.ClosingNote), GitInfo: cols.gitInfo,
 	})
 	if err != nil {
 		if isNoRows(err) {

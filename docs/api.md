@@ -249,3 +249,22 @@ Sorts run ascending and break ties by number in the same direction, so `sort=pri
 Example: `GET /projects/lorvik/cards?status=ready&assignee=none&priority=high,urgent&created_after=2026-10-16T00:00:00Z&sort=created&desc=true`.
 
 `GET /notes` takes `created_after`, `created_before`, `updated_after`, `updated_before` (same semantics) and `author` (actor id or `me`: the creator of a note). Its order is unchanged.
+
+
+## v0.2 Routes (Attachments, Notifications, Pulse)
+
+| Method | Path | Body / params | Returns | Needs |
+|---|---|---|---|---|
+| POST | /projects/{slug}/cards/{number}/attachments | CreateAttachment (`file_name`, `data_base64`; max 5 MiB PNG/JPEG/WebP/GIF, 8 MiB request body) | Attachment (201) | card write |
+| GET | /projects/{slug}/cards/{number}/attachments/{id} | | Raw image bytes (`X-Content-Type-Options: nosniff`, `Content-Disposition: attachment`) | read |
+| DELETE | /projects/{slug}/cards/{number}/attachments/{id} | | 204 | card edit |
+| GET | /webhooks | | WebhookList | org manage (admin, users only) |
+| POST | /webhooks | CreateWebhook | Webhook (201) | org manage (admin, users only) |
+| PATCH | /webhooks/{id} | UpdateWebhook | Webhook | org manage (admin, users only) |
+| DELETE | /webhooks/{id} | | 204 | org manage (admin, users only) |
+| POST | /webhooks/{id}/test | | WebhookTestResult | org manage (admin, users only) |
+| GET | /push/vapid-public-key | | VAPIDPublicKey | read |
+| GET | /push/subscriptions | | PushSubscriptionList | read (users only) |
+| POST | /push/subscriptions | CreatePushSubscription | PushSubscription (201) | write (users only) |
+| DELETE | /push/subscriptions/{id} | | 204 | write (users only) |
+| GET | /pulse | `project` (`all` or slug), `window` (`24h`, `7d`, `30d`, `90d`) | Pulse | read |

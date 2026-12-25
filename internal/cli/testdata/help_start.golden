@@ -15,6 +15,7 @@ Flags
       --branch string   Git branch the work is on
       --for string      How long the claim lasts without a renewal, such as 1h (1m to 24h); default the project's lease
   -h, --help            help for start
+      --no-git          Skip automatic local git branch and commit capture
 
 Global flags
       --api-url string   Server URL (default: LORVIK_API_URL)

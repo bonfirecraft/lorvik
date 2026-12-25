@@ -117,7 +117,7 @@ func (s *Service) PutMyAgentJoin(ctx context.Context, slug string, in apitypes.P
 	if err != nil {
 		return apitypes.Project{}, err
 	}
-	err = s.store.WithTx(ctx, func(tx Store) error {
+	err = s.withTx(ctx, func(tx Store) error {
 		if j == domain.AgentJoinFollow {
 			err = tx.DeleteAgentJoinRule(ctx, proj.ID, p.Actor.ID)
 		} else {
@@ -181,7 +181,7 @@ func (s *Service) CreateProject(ctx context.Context, in apitypes.CreateProject) 
 		return apitypes.Project{}, err
 	}
 	var out domain.Project
-	err = s.store.WithTx(ctx, func(tx Store) error {
+	err = s.withTx(ctx, func(tx Store) error {
 		if _, gerr := tx.GetProjectBySlug(ctx, p.OrgID, in.Slug); gerr == nil {
 			return fmt.Errorf("project %q: %w", in.Slug, errExists)
 		} else if !errors.Is(gerr, domain.ErrNotFound) {
@@ -209,7 +209,7 @@ func (s *Service) UpdateProject(ctx context.Context, slug string, in apitypes.Up
 	}
 	var out domain.Project
 	var role domain.Role
-	err = s.store.WithTx(ctx, func(tx Store) error {
+	err = s.withTx(ctx, func(tx Store) error {
 		proj, a, perr := s.project(ctx, tx, p, slug)
 		if perr != nil {
 			return perr
@@ -344,7 +344,7 @@ func (s *Service) PutProjectMember(ctx context.Context, slug string, target doma
 	}
 	var out domain.ProjectMember
 	var pslug string
-	err = s.store.WithTx(ctx, func(tx Store) error {
+	err = s.withTx(ctx, func(tx Store) error {
 		proj, a, err := s.project(ctx, tx, p, slug)
 		if err != nil {
 			return err
@@ -387,7 +387,7 @@ func (s *Service) RemoveProjectMember(ctx context.Context, slug string, target d
 	if err != nil {
 		return err
 	}
-	return s.store.WithTx(ctx, func(tx Store) error {
+	return s.withTx(ctx, func(tx Store) error {
 		proj, a, err := s.project(ctx, tx, p, slug)
 		if err != nil {
 			return err
