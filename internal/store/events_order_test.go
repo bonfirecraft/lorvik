@@ -30,7 +30,11 @@ func TestFeedOrdersTransactionIdsOfDifferentLengthsAsNumbers(t *testing.T) {
 		if err := e.st.AppendEvent(ctx, ev); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := e.st.db.Exec(ctx, "UPDATE events SET xid = $1::text::xid8 WHERE org_id = $2 AND id = $3", strconv.FormatUint(xid, 10), int64(e.org.ID), int64(ev.ID)); err != nil {
+		statement := "UPDATE events SET xid = $1::text::xid8 WHERE org_id = $2 AND id = $3"
+		if e.st.sqlite != nil {
+			statement = "UPDATE events SET xid = $1 WHERE org_id = $2 AND id = $3"
+		}
+		if _, err := e.st.db.Exec(ctx, statement, strconv.FormatUint(xid, 10), int64(e.org.ID), int64(ev.ID)); err != nil {
 			t.Fatalf("set xid %d: %v", xid, err)
 		}
 	}
@@ -63,7 +67,7 @@ func TestFeedOrdersTransactionIdsOfDifferentLengthsAsNumbers(t *testing.T) {
 	if len(newest) == 3 {
 		page("the page before it", query.EventFilter{Before: position(newest[0]), Limit: 3}, want[:1], 0)
 	}
-	if latest, err := e.st.LatestEventPosition(ctx, e.org.ID, query.EventFilter{}); err != nil || latest.Xid != 11 {
-		t.Errorf("latest = %+v, %v; want the event at xid 11", latest, err)
+	if latest, err := e.st.LatestEventPosition(ctx, e.org.ID, query.EventFilter{}); err != nil || latest.Xid != want[len(want)-1] {
+		t.Errorf("latest = %+v, %v; want the event at xid %d", latest, err, want[len(want)-1])
 	}
 }

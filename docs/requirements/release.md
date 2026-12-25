@@ -51,7 +51,7 @@ Configuration is by environment variable, read by `internal/config` (prefix `LOR
 | Variable | Default | Meaning |
 |---|---|---|
 | `LORVIK_HTTP_ADDR` | `:8080` | listen address; change `EXPOSE`/port mapping with it |
-| `LORVIK_DATABASE_URL` | none | Postgres connection string. Without it the server starts but has no store |
+| `LORVIK_DATABASE_URL` | `sqlite:lorvik.db` | SQLite file in the working directory. Set `sqlite:/absolute/path/to/lorvik.db` for a fixed location, or supply a PostgreSQL connection string. |
 | `LORVIK_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 | `LORVIK_LOG_FORMAT` | `text` | `text` or `json` |
 | `LORVIK_AUTO_MIGRATE` | `false` | apply pending migrations when `serve` starts |
@@ -99,7 +99,7 @@ The GitHub Release holds ten files: the eight archives, `checksums.txt`, and `re
 
 | Workflow | Trigger | Jobs |
 |---|---|---|
-| `.github/workflows/build.yml` | every pull request | `build`: the shared `go-build.yml` (`go test`, `go vet`). `gate`: `task check`, the generated-code drift check, the store tests against Postgres, and `task release:snapshot`, which builds the dashboard from the frozen lockfile as a release does |
+| `.github/workflows/build.yml` | every pull request | `build`: the shared `go-build.yml` (`go test`, `go vet`). `gate`: `task check`, the generated-code drift check, the store tests against SQLite and PostgreSQL, and `task release:snapshot`, which builds the dashboard from the frozen lockfile as a release does |
 | `.github/workflows/cla.yml` | every pull request | the shared contributor-agreement check (`LICENSING.md`) |
 | `.github/workflows/release.yml` | every branch push, and by hand | `release`: the shared `go-release.yml` with `assets-command: ./scripts/release-assets.sh`. `image`: pushes the server image. On a push that is not a release both end without doing anything |
 

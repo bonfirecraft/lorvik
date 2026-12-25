@@ -23,6 +23,13 @@ func TestActorColumnsAreChecked(t *testing.T) {
 		"UPDATE cards SET assignee_kind = 0, assignee_id = 7 WHERE id = $1",
 	} {
 		_, err := e.st.db.Exec(t.Context(), stmt, int64(c.ID))
+		if e.st.sqlite != nil {
+			var sqliteErr interface{ Code() int }
+			if !errors.As(err, &sqliteErr) || sqliteErr.Code() != 275 { // SQLITE_CONSTRAINT_CHECK
+				t.Errorf("%s: err = %v, want SQLite check constraint code 275", stmt, err)
+			}
+			continue
+		}
 		if pgErr, ok := errors.AsType[*pgconn.PgError](err); !ok || pgErr.Code != "23514" {
 			t.Errorf("%s: err = %v, want a check violation", stmt, err)
 		}

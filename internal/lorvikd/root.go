@@ -79,7 +79,7 @@ func newServe(stderr io.Writer) *cobra.Command {
 variables; see "lorvikd serve --help" for the list.
 
   LORVIK_HTTP_ADDR         listen address (default :8080)
-  LORVIK_DATABASE_URL      Postgres connection string (required from phase 1)
+  LORVIK_DATABASE_URL      sqlite:<file> (default sqlite:lorvik.db) or a PostgreSQL connection string
   LORVIK_LOG_LEVEL         debug, info, warn, error (default info)
   LORVIK_LOG_FORMAT        text or json (default text)
   LORVIK_AUTO_MIGRATE      apply pending migrations on start (default false)
@@ -99,20 +99,17 @@ variables; see "lorvikd serve --help" for the list.
 			if err != nil {
 				return fmt.Errorf("embedded ui: %w", err)
 			}
-			deps := server.Deps{Config: cfg, Logger: logger, UI: ui}
-			if cfg.DatabaseURL != "" {
-				st, err := store.Open(cmd.Context(), cfg.DatabaseURL)
-				if err != nil {
-					return fmt.Errorf("open database: %w", err)
-				}
-				defer st.Close()
-				if cfg.AutoMigrate {
-					if err := st.Migrate(cmd.Context()); err != nil {
-						return err
-					}
-				}
-				deps.Store = serverStore{st}
+			st, err := store.Open(cmd.Context(), cfg.DatabaseURL)
+			if err != nil {
+				return fmt.Errorf("open database: %w", err)
 			}
+			defer st.Close()
+			if cfg.AutoMigrate {
+				if err := st.Migrate(cmd.Context()); err != nil {
+					return err
+				}
+			}
+			deps := server.Deps{Config: cfg, Logger: logger, UI: ui, Store: serverStore{st}}
 			srv, err := server.New(deps)
 			if err != nil {
 				return err

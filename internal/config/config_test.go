@@ -20,8 +20,17 @@ func TestLoadFrom(t *testing.T) {
 			name: "defaults apply when nothing is set",
 			env:  map[string]string{},
 			check: func(t *testing.T, c Server) {
-				if c.HTTPAddr != ":8080" || c.LogLevel != "info" || c.LogFormat != "text" {
+				if c.DatabaseURL != "sqlite:lorvik.db" || c.HTTPAddr != ":8080" || c.LogLevel != "info" || c.LogFormat != "text" {
 					t.Errorf("defaults = %+v", c)
+				}
+			},
+		},
+		{
+			name: "an explicit PostgreSQL connection takes precedence over the local file",
+			env:  map[string]string{"LORVIK_DATABASE_URL": "host=localhost dbname=lorvik"},
+			check: func(t *testing.T, c Server) {
+				if c.DatabaseURL != "host=localhost dbname=lorvik" {
+					t.Errorf("DatabaseURL = %q, want configured PostgreSQL connection", c.DatabaseURL)
 				}
 			},
 		},
@@ -119,17 +128,8 @@ func TestBadTrustedProxyFailsTheLoadNamingOnlyTheVariable(t *testing.T) {
 	}
 }
 
-func TestRequireDatabase(t *testing.T) {
+func TestValidationJoinsErrors(t *testing.T) {
 	t.Parallel()
-	var c Server
-	err := c.RequireDatabase()
-	if err == nil || !strings.Contains(err.Error(), "LORVIK_DATABASE_URL") {
-		t.Fatalf("RequireDatabase() = %v, want error naming the variable", err)
-	}
-	c.DatabaseURL = "postgres://x"
-	if err := c.RequireDatabase(); err != nil {
-		t.Fatalf("RequireDatabase() with URL = %v, want nil", err)
-	}
 	var joined interface{ Unwrap() []error }
 	if errors.As(Server{LogLevel: "x", LogFormat: "y", ShutdownTimeout: 1}.validate(), &joined) && len(joined.Unwrap()) != 2 {
 		t.Errorf("validate() joined %d errors, want 2", len(joined.Unwrap()))

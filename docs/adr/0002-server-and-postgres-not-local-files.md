@@ -1,6 +1,6 @@
-# 0002: Server plus Postgres, never local-only files
+# 0002: Shared database behind the Lorvik server
 
-Status: accepted, 2026-10-18
+Status: amended 2026-12-10 to support server-side SQLite
 
 ## Context
 
@@ -8,8 +8,8 @@ The owner runs agents on several machines at once. A per-repo file store cannot 
 
 ## Decision
 
-Lorvik state lives in Postgres behind the `lorvikd` HTTP API. The only local state is `.lorvik.toml` binding a checkout to a project. Postgres only: no SQLite, no embedded database.
+All clients use the `lorvikd` HTTP API. The server stores state in a local SQLite file by default. Operators can select PostgreSQL through `LORVIK_DATABASE_URL`.
 
 ## Consequences
 
-Claims, leases and optimistic versioning become possible. Self-hosters must run Postgres, so a compose file is provided. Offline use is not supported. Supporting a second engine would double every query and migration, so it is out of scope.
+A single local server can coordinate multiple clients without a separate database service. A deployment with multiple server hosts can share PostgreSQL. Both storage engines must implement the same server contracts for claims, leases, visibility, events and optimistic versioning.

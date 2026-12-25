@@ -216,7 +216,7 @@ func (s *Store) LockOrgOwners(ctx context.Context, orgID domain.ID) ([]domain.Me
 // remaining counts the members after it, capped.
 func (s *Store) ListMemberships(ctx context.Context, orgID domain.ID, f query.MemberFilter) ([]domain.Membership, int, error) {
 	const op = "list memberships"
-	q := newFilter()
+	q := newFilter(s.sqlite != nil)
 	q.add("org_id = @org_id", "org_id", int64(orgID))
 	if !f.All {
 		q.add("status > 0")
@@ -420,7 +420,7 @@ func (s *Store) DeleteAgentJoinRule(ctx context.Context, projectID, userID domai
 // first; remaining counts the members after it, capped.
 func (s *Store) ListProjectMembers(ctx context.Context, projectID domain.ID, f query.MemberFilter) ([]domain.ProjectMember, int, error) {
 	const op = "list project members"
-	q := newFilter()
+	q := newFilter(s.sqlite != nil)
 	q.add("project_id = @project_id", "project_id", int64(projectID))
 	if !f.All {
 		q.add("status > 0")
@@ -506,7 +506,7 @@ func (s *Store) ListAgents(ctx context.Context, orgID domain.ID, all bool) ([]do
 // removed agent is on no page.
 func (s *Store) ListAgentsPage(ctx context.Context, orgID domain.ID, f query.AgentFilter) ([]domain.Agent, int, error) {
 	const op = "list agents page"
-	q := newFilter()
+	q := newFilter(s.sqlite != nil)
 	q.add("org_id = @org_id", "org_id", int64(orgID))
 	if f.All {
 		q.add("status >= @revoked", "revoked", int16(domain.RecordRevoked))
@@ -580,7 +580,7 @@ func (s *Store) LockToken(ctx context.Context, id domain.ID) (domain.Token, erro
 // remaining counts the tokens after it, capped.
 func (s *Store) ListTokens(ctx context.Context, orgID domain.ID, a domain.ActorRef, pg query.Page, after *query.TokenCursor) ([]domain.Token, int, error) {
 	const op = "list tokens"
-	q := newFilter()
+	q := newFilter(s.sqlite != nil)
 	q.add("org_id = @org_id AND actor_kind = @actor_kind AND actor_id = @actor_id",
 		"org_id", int64(orgID), "actor_kind", int16(a.Kind), "actor_id", int64(a.ID))
 	var cursor pgx.NamedArgs
