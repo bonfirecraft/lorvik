@@ -47,11 +47,11 @@ func configTopic(bold func(string) string) string {
                     a harness agent's id, token and inbox cursor (mode 0600)
 
 ` + bold("Harness chats") + `
-  In a chat of a harness lorvik recognises (Claude Code, Codex, OpenCode,
-  pi, Qwen Code, Copilot CLI, dsh, Goose), commands act as that harness's
-  own agent on this machine, <harness>@<machine>, never as you. The first
-  command registers it from your lorvik login; its token lives an hour and
-  is renewed from the same login. Each project it works in is asked about
+  In a chat of a harness lorvik recognises (Claude Code, Codex, Antigravity,
+  OpenCode, pi, Qwen Code, Copilot CLI, dsh, Goose), commands act as that
+  harness's own agent on this machine, <harness>@<machine>, never as you. The
+  first command registers it from your lorvik login; its token lives an hour
+  and is renewed from the same login. Each project it works in is asked about
   once: your settings let it in, or it waits until you allow it on the
   dashboard (exit 5). With nobody signed in it stops (exit 5).
 `

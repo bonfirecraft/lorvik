@@ -406,3 +406,61 @@ func TestMeNamesTheLinkedGitHubAccount(t *testing.T) {
 		})
 	}
 }
+
+func TestAgentCreateProject(t *testing.T) {
+	t.Parallel()
+
+	t.Run("admin-owned agent creates org and private projects and gets work+ready rights", func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t)
+		created := call[apitypes.AgentCreated](e, userSecret, http.MethodPost, "/agents", apitypes.CreateAgent{Name: "antigravity@box", Harness: "antigravity", Auto: true}, http.StatusCreated)
+
+		orgProj := call[apitypes.Project](e, created.Token, http.MethodPost, "/projects", apitypes.CreateProject{Slug: "ai-org", Name: "AI Org"}, http.StatusCreated)
+		if orgProj.Slug != "ai-org" || !slices.Equal(orgProj.Rights, []string{"work", "ready"}) {
+			t.Errorf("org project = %+v, want slug ai-org with rights [work ready]", orgProj)
+		}
+
+		privProj := call[apitypes.Project](e, created.Token, http.MethodPost, "/projects", apitypes.CreateProject{Slug: "ai-secret", Name: "AI Secret", Visibility: "private"}, http.StatusCreated)
+		if privProj.Slug != "ai-secret" || privProj.Visibility != "private" || !slices.Equal(privProj.Rights, []string{"work", "ready"}) {
+			t.Errorf("private project = %+v, want private slug ai-secret with rights [work ready]", privProj)
+		}
+
+		card := call[apitypes.Card](e, created.Token, http.MethodPost, "/projects/ai-secret/cards", apitypes.CreateCard{
+			Kind: "story", Title: "Initial story", Status: "ready",
+		}, http.StatusCreated)
+		if card.Number != 1 || card.Status != "ready" {
+			t.Errorf("created story = %+v, want #1 ready", card)
+		}
+	})
+
+	t.Run("non-admin member's agent is refused", func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t)
+		created := call[apitypes.AgentCreated](e, memberSecret, http.MethodPost, "/agents", apitypes.CreateAgent{Name: "antigravity@sam", Harness: "antigravity", Auto: true}, http.StatusCreated)
+		e.problem(created.Token, http.MethodPost, "/projects", apitypes.CreateProject{Slug: "nope", Name: "Nope"}, http.StatusForbidden)
+	})
+
+	t.Run("agent set to always ask is refused", func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t)
+		created := call[apitypes.AgentCreated](e, userSecret, http.MethodPost, "/agents", apitypes.CreateAgent{Name: "antigravity@ask", Harness: "antigravity", Auto: true}, http.StatusCreated)
+		call[apitypes.Agent](e, userSecret, http.MethodPatch, "/agents/"+created.Agent.ID, apitypes.UpdateAgent{AgentJoin: new("ask")}, http.StatusOK)
+		e.problem(created.Token, http.MethodPost, "/projects", apitypes.CreateProject{Slug: "blocked", Name: "Blocked"}, http.StatusForbidden)
+	})
+
+	t.Run("owner with agent_join ask is refused", func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t)
+		ctx := context.Background()
+		owner, err := e.fs.GetUser(ctx, e.user.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		owner.AgentJoin = domain.AgentJoinAsk
+		if _, err := e.fs.UpdateUser(ctx, owner); err != nil {
+			t.Fatal(err)
+		}
+		created := call[apitypes.AgentCreated](e, userSecret, http.MethodPost, "/agents", apitypes.CreateAgent{Name: "antigravity@owner-ask", Harness: "antigravity", Auto: true}, http.StatusCreated)
+		e.problem(created.Token, http.MethodPost, "/projects", apitypes.CreateProject{Slug: "owner-blocked", Name: "Owner Blocked"}, http.StatusForbidden)
+	})
+}

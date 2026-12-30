@@ -311,4 +311,45 @@ func TestAppliesLinksFromADecisionAcrossProjectsThroughGlobal(t *testing.T) {
 	}
 }
 
+func TestDecisionRejectsBundledChoices(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+
+	// Up to 5 tightly coupled clauses in ## Decision are allowed.
+	coupled := "## Context\n\nOne timeout contract.\n\n## Decision\n\n" +
+		"1. Lock row.\n2. Check intel.\n3. Enforce 15s limit.\n4. Return QUERY_TIMEOUT.\n5. Skip audit on poll.\n"
+	card := e.newCard(agentSecret, apitypes.CreateCard{Kind: "decision", Title: "Coupled contract", Body: coupled})
+	if card.Number == 0 {
+		t.Fatal("expected coupled 5-clause decision to be created")
+	}
+
+	// Numbered lines in Context/Consequences or fenced code blocks do not count.
+	fenced := "## Context\n\n1. a\n2. b\n3. c\n4. d\n5. e\n6. f\n\n## Decision\n\nSingle choice.\n\n```txt\n1. x\n2. y\n3. z\n4. w\n5. u\n6. v\n```\n\n## Consequences\n\n1. p\n2. q\n3. r\n4. s\n5. t\n6. u\n"
+	e.newCard(agentSecret, apitypes.CreateCard{Kind: "decision", Title: "Context lists ignored", Body: fenced})
+
+	// 6+ numbered items in ## Decision are rejected with 422 and actionable hint.
+	bundled := "## Context\n\nWave choices.\n\n## Decision\n\n" +
+		"1. One.\n2. Two.\n3. Three.\n4. Four.\n5. Five.\n6. Six.\n"
+	p := e.problem(agentSecret, http.MethodPost, "/projects/lorvik/cards", apitypes.CreateCard{
+		Kind: "decision", Title: "Omnibus decision", Body: bundled,
+	}, http.StatusUnprocessableEntity)
+	if !hasField(p, "body") || !strings.Contains(p.Hint, "lorvik decide") {
+		t.Errorf("bundled body problem = %+v, want field body and hint naming lorvik decide", p)
+	}
+
+	// Page-only decision with an <ol> of 6+ items is also rejected.
+	pageHTML := "<!doctype html><html><body><ol>" + strings.Repeat("<li>Choice</li>", 6) + "</ol></body></html>"
+	p = e.problem(agentSecret, http.MethodPost, "/projects/lorvik/cards", apitypes.CreateCard{
+		Kind: "decision", Title: "Omnibus page", Page: pageHTML,
+	}, http.StatusUnprocessableEntity)
+	if !hasField(p, "page") || !strings.Contains(p.Hint, "lorvik decide") {
+		t.Errorf("bundled page problem = %+v, want field page and hint naming lorvik decide", p)
+	}
+
+	// Editing an existing decision to add 6+ items is also rejected.
+	e.problem(agentSecret, http.MethodPatch, cardPathOf(card.Number, ""), apitypes.UpdateCard{
+		Version: card.Version, Body: new(bundled),
+	}, http.StatusUnprocessableEntity)
+}
+
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }

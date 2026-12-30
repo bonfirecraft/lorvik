@@ -76,7 +76,7 @@ In a project an agent holds its project row's rights, its org rights where the o
 | POST | /members/invite | Invite | Membership (pending, `granted_by` the caller, open for 14 days and withdrawn with its sender's place in the org); 422 unknown GitHub login, 409 already a member | member manage; cannot grant above own role |
 | DELETE | /members/{kind}/{id} | | 204; revokes the member's tokens and clears their assignment on open cards they can no longer be assigned | member manage |
 | GET | /projects | limit, cursor | ProjectList: the projects visible to the caller, with role; the global project first | read |
-| POST | /projects | CreateProject | Project | project manage |
+| POST | /projects | CreateProject | Project | project manage (org admin, or an agent owned by an org admin whose join settings are not `ask`; automatically binds a creating agent with `work, ready`) |
 | GET | /projects/{slug} | | Project with counts; for an agent whose chat holds a live grant there, `chat_grant` (`rights`, `ends_at`, `instructions`) | read |
 | PATCH | /projects/{slug} | UpdateProject (`agent_join`: `ask` makes every agent ask in, whatever its owner's settings; `follow` leaves it to them). Two edits at the same moment apply one after the other, each to what the first wrote, so neither undoes the other's field | Project | project manage |
 | PUT | /projects/{slug}/agent-join | PutAgentJoin (`follow`, `allow` or `ask`): your own rule for your agents joining this project | Project with `my_agent_join`, also on GET /projects/{slug} | users who see the project |

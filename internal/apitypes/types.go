@@ -1130,7 +1130,7 @@ type RenewLock struct {
 type Agent struct {
 	ID        string    `json:"id"`
 	Name      string    `json:"name"`
-	Harness   string    `json:"harness" enum:"other,claude-code,codex,opencode,gemini-cli,copilot-cli,cursor,pi,qwen,dsh,goose"`
+	Harness   string    `json:"harness" enum:"other,claude-code,codex,opencode,gemini-cli,copilot-cli,cursor,pi,qwen,dsh,goose,antigravity"`
 	Machine   string    `json:"machine,omitempty"`
 	Status    string    `json:"status" enum:"active,pending,revoked"`
 	CreatedBy string    `json:"created_by" doc:"user id"`
@@ -1211,7 +1211,7 @@ type AgentRequestList struct {
 // CreateAgent is the body of POST /agents.
 type CreateAgent struct {
 	Name    string `json:"name" minLength:"1" maxLength:"64"`
-	Harness string `json:"harness,omitempty" enum:",other,claude-code,codex,opencode,gemini-cli,copilot-cli,cursor,pi,qwen,dsh,goose"`
+	Harness string `json:"harness,omitempty" enum:",other,claude-code,codex,opencode,gemini-cli,copilot-cli,cursor,pi,qwen,dsh,goose,antigravity"`
 	Machine string `json:"machine,omitempty" maxLength:"128"`
 	// Rights are the rights the agent gets, none beyond what its registrant
 	// holds. Default work.

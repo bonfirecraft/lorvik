@@ -128,6 +128,7 @@ stateDiagram-v2
 ## 3. Rules
 
 - An agent never acts under a human's token, and the CLI never sends your login on an agent's command: your token goes only to registration and renewal.
+- An agent whose owner is an org admin (and whose agent/owner `agent_join` setting is not `ask`) may create a project via `POST /projects` (`lorvik init --create` / `lorvik project create`); the server binds the creating agent to the new project with `work, ready` rights in the same transaction so it can immediately initialize and track work there (including private projects).
 - Only the owner, or a user with agent manage, changes an agent's join setting or its chats' grants; never the agent itself. Only the owner decides the agent's requests.
 - Every grant, request, denial and setting change writes an event, and every grant can be undone on the Access page.
 

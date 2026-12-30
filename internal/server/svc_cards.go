@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
@@ -118,6 +119,11 @@ func (s *Service) buildCard(ctx context.Context, tx Store, p Principal, proj dom
 		old = o
 	}
 	errs = append(errs, c.Validate(), domain.ValidatePage(in.Page))
+	if c.Kind == domain.KindDecision {
+		if derr := validateAtomicDecision(c.Body, in.Page); derr != nil {
+			errs = append(errs, derr)
+		}
+	}
 	if err := errors.Join(errs...); err != nil {
 		return domain.Card{}, nil, err
 	}
@@ -130,6 +136,99 @@ func (s *Service) buildCard(ctx context.Context, tx Store, p Principal, proj dom
 		}
 	}
 	return c, old, nil
+}
+
+// maxDecisionClauses bounds how many coupled numbered clauses a single
+// decision card may list in its Decision section or in a single <ol> on its
+// HTML page, preventing omnibus batch cards that bundle independent choices.
+const maxDecisionClauses = 5
+
+var (
+	numberedListLine = regexp.MustCompile(`^\s*\d+[.)]\s+\S`)
+	htmlOrderedList  = regexp.MustCompile(`(?is)<ol\b[^>]*>(.*?)</ol>`)
+	htmlListItem     = regexp.MustCompile(`(?i)<li\b`)
+)
+
+func bundledDecisionErr(field string, n int) error {
+	return withHint(
+		invalidField(field, fmt.Sprintf("lists %d numbered items; a decision card must cover one atomic choice (at most %d coupled clauses)", n, maxDecisionClauses)),
+		"split independent choices into separate decision cards (`lorvik decide`) so each can be accepted, rejected, or superseded on its own; only combine clauses that stand or fall together",
+	)
+}
+
+func countDecisionBodyItems(body string) int {
+	lines := strings.Split(body, "\n")
+	hasDecisionHeading := false
+	inFence := false
+	for _, raw := range lines {
+		t := strings.TrimSpace(raw)
+		if strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~") {
+			inFence = !inFence
+			continue
+		}
+		if inFence {
+			continue
+		}
+		if h, ok := strings.CutPrefix(strings.TrimRight(raw, " \t\r"), "## "); ok && strings.TrimSpace(h) == "Decision" {
+			hasDecisionHeading = true
+			break
+		}
+	}
+	hasAnyH2 := hasDecisionHeading
+	if !hasAnyH2 {
+		inFence = false
+		for _, raw := range lines {
+			t := strings.TrimSpace(raw)
+			if strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~") {
+				inFence = !inFence
+				continue
+			}
+			if !inFence && strings.HasPrefix(raw, "## ") {
+				hasAnyH2 = true
+				break
+			}
+		}
+	}
+	if hasAnyH2 && !hasDecisionHeading {
+		return 0
+	}
+	count := 0
+	inSection := !hasDecisionHeading
+	inFence = false
+	for _, raw := range lines {
+		t := strings.TrimSpace(raw)
+		if strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~") {
+			inFence = !inFence
+			continue
+		}
+		if inFence {
+			continue
+		}
+		if h, ok := strings.CutPrefix(strings.TrimRight(raw, " \t\r"), "## "); ok {
+			if hasDecisionHeading {
+				inSection = strings.TrimSpace(h) == "Decision"
+			}
+			continue
+		}
+		if inSection && numberedListLine.MatchString(raw) {
+			count++
+		}
+	}
+	return count
+}
+
+func validateAtomicDecision(body, page string) error {
+	if n := countDecisionBodyItems(body); n > maxDecisionClauses {
+		return bundledDecisionErr("body", n)
+	}
+	if page != "" {
+		for _, m := range htmlOrderedList.FindAllStringSubmatch(page, -1) {
+			if n := len(htmlListItem.FindAllStringIndex(m[1], -1)); n > maxDecisionClauses {
+				return bundledDecisionErr("page", n)
+			}
+		}
+	}
+	return nil
 }
 
 // ensureSingleOpenVerify enforces at most one open verification gate task per story.
@@ -1060,6 +1159,15 @@ func (s *Service) UpdateCard(ctx context.Context, slug string, number int64, in 
 		}
 		if verr := errors.Join(c.Validate(), pageErr); verr != nil {
 			return verr
+		}
+		if c.Kind == domain.KindDecision && (in.Body != nil || in.Page != nil) {
+			checkPage := ""
+			if in.Page != nil {
+				checkPage = *in.Page
+			}
+			if derr := validateAtomicDecision(c.Body, checkPage); derr != nil {
+				return derr
+			}
 		}
 		c.UpdatedAt = s.now()
 		if c.Title != prev.Title || c.Body != prev.Body || pageChanged {

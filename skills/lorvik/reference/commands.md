@@ -96,7 +96,7 @@ Roles, lowest first: viewer, member, reviewer, admin, owner. Agents hold rights 
 
 | Command | Example |
 |---|---|
-| `init [--create] [--name N] [--visibility org\|private]` | `lorvik init -p payments --create --name Payments` writes `.lorvik.toml`; never prompts for an agent, a pipe, CI or `--json`; no token exits 5 before any request; a missing project exits 2 and lists the projects you can use |
+| `init [--create] [--name N] [--visibility org\|private]` | `lorvik init -p payments --create --name Payments` writes `.lorvik.toml`; never prompts for an agent, a pipe, CI or `--json`; no token exits 5 before any request; a missing project exits 2 and lists the projects you can use; an agent owned by an org admin may use `--create` (unless `agent_join` is `ask`) and is automatically bound with `work, ready` |
 | `login [--org id] [--create-org name] [--token-name n]` | human only: GitHub device flow; prints a code and address on stderr, waits for the browser step, then stores the new secret in the config file without printing it (`--json` prints the token object, secret included); exits 5 while org access awaits an admin. With several orgs or an invitation it asks on a terminal, else exits 4 listing ids (pass `--org id`); in none it exits 5. `--create-org name` makes an org you own and signs in to it |
 | `login <login> [--org id] [--create-org name]` | password login: password from `LORVIK_PASSWORD`, else prompted on a terminal; prints the new secret on stdout and stores it in the config file; org choice as above |
 | `login --token <secret>` | human only: stores the secret and API URL in the config file (mode 0600, honours `LORVIK_CONFIG`) without a password or a request. Any login to a server only `.lorvik.toml` names asks first; exit 5 without a terminal |
@@ -105,7 +105,7 @@ Roles, lowest first: viewer, member, reviewer, admin, owner. Agents hold rights 
 | `ping` | checks the server is reachable |
 | `version` | works offline |
 | `project ls [-L n] [--cursor c]`, `project show [slug]` | visibility, concurrency, lease, role, counts |
-| `project create <slug> [--name] [--description] [--visibility org\|private] [--lease 30m]` | admin |
+| `project create <slug> [--name] [--description] [--visibility org\|private] [--lease 30m]` | admin, or an agent owned by an org admin (unless `agent_join` is `ask`; automatically bound with `work, ready`) |
 | `project edit [slug] [--name] [--description] [--visibility] [--concurrency parallel\|serial] [--lease]` (also `project set`; `--concurrency` is the policy the skill reads: parallel fans child cards out to subagents, serial works them in order), `project archive [slug] [--undo]` | admin |
 | `project member ls [-L n] [--cursor c]`, `project member add <actor> [--role r \| --rights r,...]`, `project member remove <actor>` | admin; `--rights` (default work) is for agents; `<actor>` is `user:<id>`, `agent:<id>` or a bare id (a user); remove JSON: `{kind, id, project, removed}` |
 | `member ls [--all] [-L n] [--cursor c]`, `member add <actor> [--role r \| --rights r,...]`, `member role <actor> <role>`, `member remove <actor>` | admin; cannot grant above your own role; remove revokes their tokens; JSON: `{kind, id, removed}` |
@@ -227,7 +227,7 @@ A closing note (`done -m`, `drop -m`) is one sentence.
 ## Questions and decisions
 
 - Put the tradeoff in the question body so the human can answer without opening code. Humans at reviewer or above, and agents with the answer right, answer; any other agent only relays (`answer N --relayed -m`); plain `answer` exits 5.
-- Agents create decisions as proposed (ready decision cards); a human reviewer accepts, rejects or revokes them on the board. A comment on the card means the human wants changes: apply them with `lorvik decisions edit N`. Proposing a rejected decision again reopens it. Fill `## Context` (situation, constraints), `## Decision` (what, briefly) and `## Consequences` (easier, harder, given up).
+- Agents create decisions as proposed (ready decision cards); a human reviewer accepts, rejects or revokes them on the board. A comment on the card means the human wants changes: apply them with `lorvik decisions edit N`. Proposing a rejected decision again reopens it. Fill `## Context` (situation, constraints), `## Decision` (what, briefly) and `## Consequences` (easier, harder, given up). **One atomic decision per card** — never bundle unrelated choices together; the server rejects `> 5` numbered clauses in `## Decision` or a single `<ol>` on the page.
 - A decision is in force when it is done. Done or dropped text is frozen: change it with a new decision using `--supersedes N`. Edit only your own proposals (a reviewer may edit any), only while proposed.
 - Cross-project choices go in the global project (`-p global`).
 

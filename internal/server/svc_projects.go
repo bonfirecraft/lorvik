@@ -148,14 +148,23 @@ func parseLease(s string) (time.Duration, error) {
 	return d, nil
 }
 
-// CreateProject creates a project (admins) and makes the creator a member
-// of it when it is private.
+// CreateProject creates a project (org admins, or agents owned by an org admin
+// whose join settings are not ask) and binds a creating agent to the project
+// with work and ready rights.
 func (s *Service) CreateProject(ctx context.Context, in apitypes.CreateProject) (apitypes.Project, error) {
-	p, err := s.userPrincipal(ctx)
+	p, err := s.principal(ctx)
 	if err != nil {
 		return apitypes.Project{}, err
 	}
-	if err := p.requireOrg(domain.PermProjectManage); err != nil {
+	if err := p.requireWritable(); err != nil {
+		return apitypes.Project{}, err
+	}
+	if p.IsAgent() {
+		if !p.OwnerOrgRole.Can(domain.PermProjectManage) {
+			return apitypes.Project{}, withHint(fmt.Errorf("%w: creating a project requires an org admin owner", domain.ErrForbidden),
+				"ask an org admin to create the project")
+		}
+	} else if err := p.requireOrg(domain.PermProjectManage); err != nil {
 		return apitypes.Project{}, err
 	}
 	org, err := s.store.GetOrg(ctx, p.OrgID)
@@ -181,7 +190,22 @@ func (s *Service) CreateProject(ctx context.Context, in apitypes.CreateProject) 
 		return apitypes.Project{}, err
 	}
 	var out domain.Project
+	var agentRights domain.Rights
 	err = s.withTx(ctx, func(tx Store) error {
+		if p.IsAgent() {
+			ag, gerr := tx.GetAgent(ctx, p.Actor.ID)
+			if gerr != nil {
+				return fmt.Errorf("load agent: %w", gerr)
+			}
+			ownerUser, uerr := tx.GetUser(ctx, p.Owner)
+			if uerr != nil {
+				return fmt.Errorf("load agent owner: %w", uerr)
+			}
+			if ag.AgentJoin == domain.AgentJoinAsk || ownerUser.AgentJoin == domain.AgentJoinAsk {
+				return withHint(fmt.Errorf("%w: %s is set to always ask before joining projects", domain.ErrForbidden, ag.Name),
+					"create the project on the dashboard, or allow agent joining on the Access page")
+			}
+		}
 		if _, gerr := tx.GetProjectBySlug(ctx, p.OrgID, in.Slug); gerr == nil {
 			return fmt.Errorf("project %q: %w", in.Slug, errExists)
 		} else if !errors.Is(gerr, domain.ErrNotFound) {
@@ -192,11 +216,25 @@ func (s *Service) CreateProject(ctx context.Context, in apitypes.CreateProject) 
 			return fmt.Errorf("create project: %w", cerr)
 		}
 		out = created
+		if p.IsAgent() {
+			agentRights = (domain.RightWork | domain.RightReady) & domain.RightsHeldBy(p.OwnerOrgRole)
+			if _, merr := putProjectMember(ctx, tx, domain.ProjectMember{
+				ProjectID: created.ID, Actor: p.Actor, Role: domain.RoleViewer, Rights: agentRights,
+				Status: domain.RecordActive, GrantedBy: &p.Owner, CreatedAt: now, UpdatedAt: now,
+			}); merr != nil {
+				return fmt.Errorf("bind creating agent: %w", merr)
+			}
+		}
 		return s.emitP(ctx, tx, p, &out.ID, domain.EventProjectCreated, projectSubject(out.ID),
 			payload(out.Name, "slug", out.Slug, "visibility", out.Visibility.String()))
 	})
 	if err != nil {
 		return apitypes.Project{}, err
+	}
+	if p.IsAgent() {
+		res := toProject(out, domain.RoleViewer)
+		res.Rights = agentRights.Names()
+		return res, nil
 	}
 	return toProject(out, p.OrgRole), nil
 }

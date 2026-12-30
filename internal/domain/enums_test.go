@@ -59,7 +59,10 @@ func TestEnumRoundTrips(t *testing.T) {
 		{"harness", func() bool { h, err := ParseHarness("claude-code"); return err == nil && h == HarnessClaudeCode }},
 		{"harnesses the CLI detects", func() bool {
 			g, err := ParseHarness("goose")
-			return err == nil && g == HarnessGoose && int16(g) == 10 && HarnessPi.String() == "pi" && HarnessDsh.String() == "dsh" && HarnessQwen.String() == "qwen"
+			a, err2 := ParseHarness("antigravity")
+			return err == nil && err2 == nil && g == HarnessGoose && int16(g) == 10 &&
+				a == HarnessAntigravity && int16(a) == 11 && a.String() == "antigravity" &&
+				HarnessPi.String() == "pi" && HarnessDsh.String() == "dsh" && HarnessQwen.String() == "qwen"
 		}},
 		{"agent join", func() bool {
 			j, err := ParseAgentJoin("ask")

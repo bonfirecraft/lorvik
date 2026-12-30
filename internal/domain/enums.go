@@ -240,23 +240,24 @@ type Harness int16
 
 // Harness values. Other is the escape hatch for runtimes not listed.
 const (
-	HarnessOther      Harness = 0
-	HarnessClaudeCode Harness = 1
-	HarnessCodex      Harness = 2
-	HarnessOpenCode   Harness = 3
-	HarnessGeminiCLI  Harness = 4
-	HarnessCopilotCLI Harness = 5
-	HarnessCursor     Harness = 6
-	HarnessPi         Harness = 7
-	HarnessQwen       Harness = 8
-	HarnessDsh        Harness = 9
-	HarnessGoose      Harness = 10
+	HarnessOther       Harness = 0
+	HarnessClaudeCode  Harness = 1
+	HarnessCodex       Harness = 2
+	HarnessOpenCode    Harness = 3
+	HarnessGeminiCLI   Harness = 4
+	HarnessCopilotCLI  Harness = 5
+	HarnessCursor      Harness = 6
+	HarnessPi          Harness = 7
+	HarnessQwen        Harness = 8
+	HarnessDsh         Harness = 9
+	HarnessGoose       Harness = 10
+	HarnessAntigravity Harness = 11
 )
 
 var harnesses = names[Harness]{"harness",
 	[]Harness{HarnessOther, HarnessClaudeCode, HarnessCodex, HarnessOpenCode, HarnessGeminiCLI, HarnessCopilotCLI, HarnessCursor,
-		HarnessPi, HarnessQwen, HarnessDsh, HarnessGoose},
-	[]string{"other", "claude-code", "codex", "opencode", "gemini-cli", "copilot-cli", "cursor", "pi", "qwen", "dsh", "goose"}}
+		HarnessPi, HarnessQwen, HarnessDsh, HarnessGoose, HarnessAntigravity},
+	[]string{"other", "claude-code", "codex", "opencode", "gemini-cli", "copilot-cli", "cursor", "pi", "qwen", "dsh", "goose", "antigravity"}}
 
 func (h Harness) String() string { return harnesses.name(h) }
 
