@@ -16,7 +16,7 @@ const props = defineProps<{
   hasText: boolean
   load: () => Promise<HTMLPage>
 }>()
-const emit = defineEmits<{ pickChoice: [choice: string] }>()
+const emit = defineEmits<{ pickChoice: [choice: string]; toggleFlag: [clauseId: string]; pageLoaded: [html: string] }>()
 
 const page = ref<HTMLPage | null>(null)
 const error = ref<unknown>(null)
@@ -30,7 +30,10 @@ async function fetchPage(): Promise<void> {
   error.value = null
   try {
     const p = await props.load()
-    if (mine === token) page.value = p
+    if (mine === token) {
+      page.value = p
+      emit('pageLoaded', p.html)
+    }
   } catch (e) {
     if (mine === token) error.value = e
   }
@@ -44,6 +47,7 @@ watch(
       token++
       page.value = null
       error.value = null
+      emit('pageLoaded', '')
     }
   },
   { immediate: true },
@@ -91,7 +95,7 @@ function onKeydown(e: KeyboardEvent): void {
     >
       <ErrorBanner :error="error" :retry="fetchPage" />
       <LoadState :loading="!page && !error" />
-      <PageFrame v-if="page" :html="page.html" :bytes="page.bytes" @pick-choice="emit('pickChoice', $event)" />
+      <PageFrame v-if="page" :html="page.html" :bytes="page.bytes" @pick-choice="emit('pickChoice', $event)" @toggle-flag="emit('toggleFlag', $event)" />
     </div>
     <div
       v-if="hasText"

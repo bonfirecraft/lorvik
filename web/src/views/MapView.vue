@@ -4,6 +4,7 @@ import AnsweredForYou from '../components/AnsweredForYou.vue'
 import AwaitingYou from '../components/AwaitingYou.vue'
 import BoardMapSwitch from '../components/BoardMapSwitch.vue'
 import CardPanel from '../components/card/CardPanel.vue'
+import NewCardPanel from '../components/card/NewCardPanel.vue'
 import ErrorBanner from '../components/ErrorBanner.vue'
 import HiddenHits from '../components/HiddenHits.vue'
 import EdgeLinks from '../components/map/EdgeLinks.vue'
@@ -33,9 +34,10 @@ import { buildGraph } from '../lib/map/graph'
 import { hiddenContext, hiddenReason, hiders, revealFilters, type HiddenContext } from '../lib/map/hidden'
 import type { MapLayout } from '../lib/map/layout'
 import { MAP_KINDS, cardId, groupNodeId } from '../lib/map/types'
-import { humanAsk } from '../lib/roles'
-import type { CardBrief } from '../lib/types'
+import { canIn, humanAsk } from '../lib/roles'
+import type { Card, CardBrief } from '../lib/types'
 import IconArrowLeft from '~icons/lucide/arrow-left'
+import IconPlus from '~icons/lucide/plus'
 
 const props = defineProps<{ slug: string }>()
 
@@ -45,6 +47,14 @@ const FOCUS_AFTER_MOVE_MS = 350
 const f = useMapFilters()
 const data = useMapData(() => props.slug, () => f.filters.value)
 const panel = useCardPanel(() => props.slug)
+const canAdd = computed(() => canIn(props.slug, 'member'))
+const adding = ref(false)
+
+function created(card: Card): void {
+  adding.value = false
+  void data.load()
+  panel.open(card.project, card.number)
+}
 
 const model = computed(() => buildGraph(data.source.value, f.filters.value))
 // Only boxes the viewer opened can be collapsed; a map small enough to draw every card has none.
@@ -111,7 +121,9 @@ function settleReveal(): void {
   if (!c || laying.value) return
   const nodes = layout.value?.nodes ?? []
   const box = groupNodeId(groupOfCard(c))
-  const n = nodes.find((x) => x.id === cardId(c.number)) ?? (!locating && boxHits.ids.value.includes(box) ? nodes.find((x) => x.id === box) : undefined)
+  const n =
+    nodes.find((x) => x.id === cardId(c.number) || x.story?.verify?.number === c.number) ??
+    (!locating && boxHits.ids.value.includes(box) ? nodes.find((x) => x.id === box) : undefined)
   if (!n) {
     if (locating) unhide(c)
     return
@@ -128,7 +140,9 @@ function settleReveal(): void {
   const from = locating
   setTimeout(() => {
     if (document.activeElement && document.activeElement !== document.body && document.activeElement !== from) return
-    const el = pane.value?.querySelector<HTMLElement>(`.vue-flow__node[data-id="${CSS.escape(n.id)}"] :is(a, button)`)
+    const el =
+      pane.value?.querySelector<HTMLElement>(`.vue-flow__node[data-id="${CSS.escape(n.id)}"] [data-card="${c.number}"]`) ??
+      pane.value?.querySelector<HTMLElement>(`.vue-flow__node[data-id="${CSS.escape(n.id)}"] :is(a, button)`)
     if (el) el.focus({ preventScroll: true })
     else hiddenChip.value?.focus()
   }, FOCUS_AFTER_MOVE_MS)
@@ -268,6 +282,7 @@ const empty = computed(() => !data.loading.value && !laying.value && !!layout.va
         :shown="model.shown"
         :total="data.total.value || data.source.value.cards.length"
         :busy="data.loading.value || data.fetching.value"
+        :can-add="canAdd"
         @status="f.toggleStatus"
         @kind="f.toggleKind"
         @lane="f.setLane"
@@ -276,13 +291,17 @@ const empty = computed(() => !data.loading.value && !laying.value && !!layout.va
         @search="f.setSearch"
         @next="nextMatch"
         @refresh="data.load"
+        @add="adding = true"
       />
     </div>
     <div class="flex min-h-0 flex-1 gap-3">
       <div ref="pane" class="panel relative min-h-0 min-w-0 flex-1 overflow-hidden" :class="{ 'map-gliding': gliding }" @pointerdown="touched = true" @focusin="reveal" @wheel="onWheel">
         <MapCanvas :nodes="nodes" :edges="edges" :slug="slug" :opened="opened" @open="(n) => panel.open(slug, n)" @group="f.setList" @collapse="collapse" />
         <MapLoading v-if="data.loading.value || data.fetching.value" :progress="data.progress.value" :blocking="data.loading.value" />
-        <p v-else-if="empty" class="absolute inset-0 z-10 grid place-items-center text-sm text-muted">No cards match the filters.</p>
+        <div v-else-if="empty" class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 text-sm text-muted">
+          <p>{{ data.total.value || data.source.value.cards.length ? 'No cards match the filters.' : 'No cards in this project yet.' }}</p>
+          <button v-if="canAdd" type="button" class="btn btn-primary" @click="adding = true"><IconPlus />Add card</button>
+        </div>
         <!-- Sits under the search box, so it reads as the box's own line. -->
         <div class="pointer-events-none absolute top-2 right-3 z-20 flex w-[min(26rem,calc(100%-1.5rem))] flex-col items-end gap-1.5">
           <p class="text-xs text-muted tabular" aria-live="polite">
@@ -308,6 +327,7 @@ const empty = computed(() => !data.loading.value && !laying.value && !!layout.va
         @card="(n) => panel.open(slug, n)"
       />
     </div>
+    <NewCardPanel v-if="adding" :slug="slug" @created="created" @close="adding = false" />
     <CardPanel v-if="panel.number.value" :slug="panel.slug.value" :number="panel.number.value" :page-slug="slug" @close="panel.close()" />
   </div>
 </template>

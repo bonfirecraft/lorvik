@@ -4,6 +4,7 @@ import { useAction } from '../../composables/useAction'
 import { api } from '../../lib/api'
 import { isClosed } from '../../lib/cards'
 import { canIn } from '../../lib/roles'
+import { countOpenNonVerify, pickVerifyChild, verifyGateState } from '../../lib/verifyGate'
 import ErrorBanner from '../ErrorBanner.vue'
 import StatusBadge from '../StatusBadge.vue'
 import type { Card, CardBrief } from '../../lib/types'
@@ -19,19 +20,16 @@ const { busy, error, run } = useAction()
 const canCreate = computed(() => !isClosed(props.story.status) && canIn(props.story.project, 'member'))
 
 const verifyTask = computed(() => {
-  const open = props.children.find((c) => c.verify && !isClosed(c.status))
-  if (open) return open
-  return props.children.find((c) => c.verify && c.status === 'done')
+  const picked = pickVerifyChild(props.children)
+  return picked && picked.status !== 'dropped' ? picked : undefined
 })
-const openSiblings = computed(() => props.children.filter((c) => !c.verify && !isClosed(c.status)))
+const openSiblingCount = computed(() => countOpenNonVerify(props.children))
 
-const gateState = computed<'none' | 'waiting' | 'unlocked' | 'working' | 'passed'>(() => {
+const gateState = computed<'none' | 'queued' | 'ready' | 'working' | 'waiting' | 'passed'>(() => {
   const v = verifyTask.value
   if (!v) return 'none'
-  if (v.status === 'done') return 'passed'
-  if (v.status === 'working') return 'working'
-  if (openSiblings.value.length > 0) return 'waiting'
-  return 'unlocked'
+  const s = verifyGateState(v, openSiblingCount.value)
+  return s === 'dropped' ? 'none' : s
 })
 
 async function addVerifyGate(): Promise<void> {
@@ -67,14 +65,17 @@ async function addVerifyGate(): Promise<void> {
       </button>
     </div>
 
-    <p v-if="gateState === 'waiting'" class="meta mt-1.5">
-      Queued — unlocks automatically when {{ openSiblings.length }} remaining task{{ openSiblings.length === 1 ? '' : 's' }} close.
+    <p v-if="gateState === 'queued'" class="meta mt-1.5">
+      Queued — unlocks automatically when {{ openSiblingCount }} remaining task{{ openSiblingCount === 1 ? '' : 's' }} close.
     </p>
-    <p v-else-if="gateState === 'unlocked'" class="meta mt-1.5">
+    <p v-else-if="gateState === 'ready'" class="meta mt-1.5">
       All sibling tasks are closed. Ready to run the verification gate.
     </p>
     <p v-else-if="gateState === 'working'" class="meta mt-1.5">
       Verification is currently running on #{{ verifyTask?.number }}.
+    </p>
+    <p v-else-if="gateState === 'waiting'" class="meta mt-1.5">
+      Verification gate #{{ verifyTask?.number }} is waiting for an answer or unblock.
     </p>
     <p v-else-if="gateState === 'passed'" class="meta mt-1.5">
       Verification gate passed.

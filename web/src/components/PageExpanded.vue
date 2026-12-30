@@ -1,18 +1,23 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useModalDialog } from '../composables/useModalDialog'
-import { pageSrcdoc, reportedChoice } from '../lib/pageFrame'
+import { pageSrcdoc, reportedChoice, reportedFlag } from '../lib/pageFrame'
 import IconMinimize from '~icons/lucide/minimize-2'
 
 defineProps<{ html: string; label: string }>()
-const emit = defineEmits<{ close: []; pickChoice: [choice: string] }>()
+const emit = defineEmits<{ close: []; pickChoice: [choice: string]; toggleFlag: [clauseId: string] }>()
 
 const frame = ref<HTMLIFrameElement | null>(null)
 
 function onMessage(e: MessageEvent): void {
   if (!frame.value || e.source !== frame.value.contentWindow) return
   const choice = reportedChoice(e.data)
-  if (choice !== null) emit('pickChoice', choice)
+  if (choice !== null) {
+    emit('pickChoice', choice)
+    return
+  }
+  const flag = reportedFlag(e.data)
+  if (flag !== null) emit('toggleFlag', flag)
 }
 
 onMounted(() => window.addEventListener('message', onMessage))
@@ -37,6 +42,6 @@ const { dialog, dialogEvents } = useModalDialog(() => emit('close'), { focus: ()
         <kbd class="kbd">Esc</kbd><IconMinimize />Collapse
       </button>
     </div>
-    <iframe ref="frame" class="block w-full flex-1 border-0 bg-panel" sandbox="allow-scripts" referrerpolicy="no-referrer" :title="label" :srcdoc="pageSrcdoc(html)"></iframe>
+    <iframe ref="frame" class="block w-full flex-1 border-0 bg-canvas" sandbox="allow-scripts" referrerpolicy="no-referrer" :title="label" :srcdoc="pageSrcdoc(html)"></iframe>
   </dialog>
 </template>

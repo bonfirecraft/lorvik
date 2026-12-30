@@ -1,12 +1,13 @@
 # Pages
 
-A page is one self-contained HTML document on a card or a note. The dashboard shows it first, in a sandboxed frame; Markdown in the body sits one tab away. **Visual HTML pages are the default** for stories, questions, decisions, and architecture or design notes: layout, option grids, KPI cards, diagrams and flow strips let a person scan in seconds instead of parsing walls of prose. Comments, short status moves and small standalone tasks stay Markdown (which the dashboard still renders as structured cards and pills).
+A page is one self-contained HTML document on a card or note, shown first in a sandboxed frame (Markdown sits one tab away). **Default for stories, questions, decisions and design notes**—comments and small tasks stay Markdown.
 
 ## Visual first, Markdown alongside
 
-- **Stories, questions, decisions, design notes (default):** attach `--page-file` and keep a concise structured Markdown body (`-b` or `-m`) so terminal `show`, `fold`, search and `decisions edit` keep working. Keep both in step on edits.
-- **Page only:** allowed when the page carries everything and terminal readers only need the title. `lorvik show` prints a `Page:` line with the dashboard link; search indexes the page's visible text.
-- **Questions:** keep `--choice` letters on the card and use `<button type="button" data-lorvik-choice="B">Choose B</button>` on each option card. Clicking stages that choice in the dashboard's outer answer form for human confirmation; a page never submits answers itself.
+- **Stories, questions, decisions, design notes:** attach `--page-file` with a concise Markdown body (`-b`/`-m`) for CLI `show`, `fold`, search and `decisions edit`. Keep both in sync.
+- **Visual rules:** one atomic decision per card (server rejects `> 5` items in `## Decision` or `<ol>`). Avoid prose walls and unexplained graphics: put a 1–2 line plain-English caption under every SVG diagram, and pair matrix bars with crisp Good/Bad rationale explaining *why*.
+- **Page only:** allowed when the title suffices for CLI readers (`show` prints `Page:`; search indexes text).
+- **Questions:** keep `--choice` letters and add `<button type="button" data-lorvik-choice="B">Choose B</button>` to stage choices in the answer form (never submits directly).
 
 ## A story's picture
 
@@ -22,16 +23,20 @@ A page is one self-contained HTML document on a card or a note. The dashboard sh
 
 ## Pre-injected Visual Kit
 
-The sandbox frame injects `<style id="lorvik-ui">` before your markup, so you need no boilerplate CSS. It sets Wayfind light/dark tokens (`--bg`, `--panel`, `--sunken`, `--fg`, `--fg-2`, `--muted`, `--line`, `--accent`, `--accent-fg`, `--good`, `--bad`, `--warn`, `--question`), base typography, tables and `<details>` accordions, plus semantic classes:
+The sandbox injects `<style id="lorvik-ui">` with Wayfind light/dark tokens (`--bg`, `--panel`, `--sunken`, `--fg`, `--fg-2`, `--muted`, `--line`, `--accent`, `--accent-fg`, `--good`, `--bad`, `--warn`, `--question`), base styles, tables, `<details>`, and:
 
 - `.lvk-lead`: highlighted top summary banner.
 - `.lvk-kpis` / `.lvk-kpi` (`.lvk-kpi-value`, `.lvk-kpi-label`): metric strip.
 - `.lvk-grid` / `.lvk-card`, `.lvk-options` / `.lvk-option` (add `.recommended` on the preferred choice): responsive cards.
 - `.lvk-good` / `.lvk-bad`, `.lvk-badge` (`.good`, `.bad`, `.warn`, `.accent`), `.lvk-callout` (`.good`, `.warn`, `.bad`).
 - `.lvk-flow` / `.lvk-step` / `.lvk-arrow`: horizontal step diagram.
-- `button[data-lorvik-choice="<letter>"]` (or `.lvk-pick`): interactive choice button that stages the answer in the dashboard.
+- `.lvk-diagram` / `.lvk-caption` (`.lvk-svg-box*`, `.lvk-svg-zone*`, `.lvk-svg-label`, `.lvk-svg-sub`, `.lvk-svg-arrow*`): captioned SVG.
+- `.lvk-rationale` (`.lvk-win`, `.lvk-neutral`, `.lvk-hurt`): 1-line why/condition/trade-off lines.
+- `.lvk-matrix` (`.lvk-bar`, `.lvk-bar-fill`, `[data-lorvik-why]` + `.lvk-matrix-why`): clickable trade-off matrix.
+- `.lvk-clauses` / `.lvk-clause` (`.lvk-clause-num`, `.lvk-clause-body`), `button[data-lorvik-flag="<n>"]`: clause flag toggles.
+- `button[data-lorvik-choice="<letter>"]` (`.lvk-pick`): stages a choice without submitting.
 
-Add `<style>` rules to customize or `<html data-lorvik-ui="bare">` to opt out of base element styles.
+Add `<style>` to customize, or `<html data-lorvik-ui="bare">` to opt out of base styles.
 
 ## Rules
 

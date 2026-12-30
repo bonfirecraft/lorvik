@@ -43,6 +43,7 @@ export const router = createRouter({
     { path: '/pulse', name: 'pulse', component: () => import('./views/PulseView.vue') },
     { path: '/admin', name: 'admin', component: () => import('./views/AdminView.vue') },
     { path: '/decisions', name: 'decisions', component: () => import('./views/DecisionsView.vue') },
+    { path: '/review', name: 'review', component: () => import('./views/ReviewView.vue') },
     { path: '/stories', name: 'stories', component: () => import('./views/StoriesView.vue') },
     { path: '/notes', name: 'notes', component: () => import('./views/NotesView.vue') },
     { path: '/notes/:noteKey', name: 'note', component: () => import('./views/NoteView.vue'), props: true },

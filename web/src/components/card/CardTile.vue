@@ -4,6 +4,7 @@ import { actorName, holderChat } from '../../lib/actors'
 import { decisionWord } from '../../lib/cards'
 import { diffSummary } from '../../lib/gitFormat'
 import type { CardBrief } from '../../lib/types'
+import { verifyGateShortLabel, verifyGateState, verifyGateSwatchVar, verifyGateTooltip, type VerifyGateState } from '../../lib/verifyGate'
 import IconPage from '~icons/lucide/app-window'
 import IconImage from '~icons/lucide/image'
 import IconShieldCheck from '~icons/lucide/shield-check'
@@ -17,6 +18,8 @@ const props = defineProps<{
   card: CardBrief
   slug: string
   stories?: Map<number, string>
+  /** Inbuilt verification gate status for a story tile. */
+  verifyGate?: { card: CardBrief; state: VerifyGateState; openSiblings: number }
   /** What the viewer must do on this card; absent when it does not wait on them. */
   needs?: string
   newReply?: boolean
@@ -39,10 +42,50 @@ const holderTitle = computed(() => {
 const isDecision = computed(() => props.card.kind === 'decision')
 const parentTitle = computed(() => (props.card.parent ? props.stories?.get(props.card.parent) : undefined))
 const gitDiff = computed(() => diffSummary(props.card.git))
+
+const ownGateState = computed(() => (props.card.verify ? verifyGateState(props.card, 0) : undefined))
+const ownGateSwatch = computed(() => (ownGateState.value ? verifyGateSwatchVar(ownGateState.value) : ''))
+const ownGateLabel = computed(() => (ownGateState.value ? verifyGateShortLabel(ownGateState.value, props.card.number) : ''))
+const ownGateTitle = computed(() => {
+  if (!ownGateState.value) return ''
+  const base = verifyGateTooltip(props.card, ownGateState.value)
+  return gitDiff.value ? `${base} (${gitDiff.value})` : base
+})
+
+const storyGateSwatch = computed(() => (props.verifyGate ? verifyGateSwatchVar(props.verifyGate.state) : ''))
+const storyGateLabel = computed(() => (props.verifyGate ? verifyGateShortLabel(props.verifyGate.state, props.verifyGate.card.number) : ''))
+const storyGateTitle = computed(() =>
+  props.verifyGate ? verifyGateTooltip(props.verifyGate.card, props.verifyGate.state, props.verifyGate.openSiblings) : '',
+)
 </script>
 
 <template>
   <CardLink
+    v-if="card.verify && ownGateState"
+    :slug="slug"
+    :number="card.number"
+    :data-card="card.number"
+    class="verify-tile block no-underline"
+    :class="{ 'card-hit': hit, 'is-queued': ownGateState === 'queued' }"
+    :style="{ '--vc': ownGateSwatch }"
+    :title="ownGateTitle"
+    :aria-label="ownGateTitle"
+    @open="emit('open', card.number)"
+  >
+    <div class="flex min-w-0 items-center gap-1.5 text-xs">
+      <span class="gate-dot" aria-hidden="true"></span>
+      <IconShieldCheck class="h-3.5 w-3.5 shrink-0 text-muted" aria-hidden="true" />
+      <span class="ident shrink-0 font-medium">{{ ownGateLabel }}</span>
+      <span v-if="card.parent" class="ident shrink-0 text-muted">S#{{ card.parent }}</span>
+      <span v-if="newReply" class="badge badge-tight badge-question shrink-0">Reply</span>
+      <span v-if="holder" class="ml-auto truncate text-muted" :title="holderTitle">
+        <template v-if="chat">{{ chat }}</template>
+        <ActorName v-else :who="holder" />
+      </span>
+    </div>
+  </CardLink>
+  <CardLink
+    v-else
     :slug="slug"
     :number="card.number"
     :data-card="card.number"
@@ -55,7 +98,6 @@ const gitDiff = computed(() => diffSummary(props.card.git))
       <div class="flex items-center gap-2 text-sm">
         <span class="ident text-muted">#{{ card.number }}</span>
         <KindBadge v-if="card.kind !== 'task'" class="badge-tight" :kind="card.kind" :title="isDecision ? 'Decision' : card.kind === 'story' ? 'Story' : undefined">{{ isDecision ? decisionWord(card.status, card.drop_reason, card.decision) : card.kind }}</KindBadge>
-        <span v-if="card.verify" class="badge badge-tight inline-flex items-center gap-1" title="Story verification gate"><IconShieldCheck class="h-3 w-3" aria-hidden="true" />verify</span>
         <span v-if="card.page_bytes" class="inline-flex text-muted" title="Has a page"><IconPage class="h-3.5 w-3.5" aria-hidden="true" /><span class="sr-only">Has a page</span></span>
         <span v-if="card.attachment_count" class="inline-flex items-center gap-0.5 text-xs text-muted" :title="`${card.attachment_count} attachment(s)`"><IconImage class="h-3.5 w-3.5" aria-hidden="true" />{{ card.attachment_count }}</span>
         <span v-if="newReply" class="badge badge-tight badge-question" title="Someone replied since you last opened this card">New reply</span>
@@ -66,6 +108,18 @@ const gitDiff = computed(() => diffSummary(props.card.git))
         <span v-if="parentTitle" class="truncate">{{ parentTitle }}</span>
       </div>
       <div class="mt-2 text-base leading-snug font-medium break-words">{{ card.title }}</div>
+      <div v-if="card.kind === 'story' && verifyGate" class="mt-2 flex items-center">
+        <span
+          class="story-gate-pill"
+          :class="{ 'is-queued': verifyGate.state === 'queued' }"
+          :style="{ '--vc': storyGateSwatch }"
+          :title="storyGateTitle"
+        >
+          <span class="gate-dot" aria-hidden="true"></span>
+          <IconShieldCheck class="h-3 w-3 shrink-0" aria-hidden="true" />
+          <span class="ident">{{ storyGateLabel }}</span>
+        </span>
+      </div>
       <div v-if="card.lane || card.branch || gitDiff || holder" class="mt-3 space-y-2">
         <div v-if="card.lane || card.branch || gitDiff" class="flex flex-wrap items-center gap-2 text-sm text-muted">
           <span v-if="card.lane" class="badge badge-tight" title="Lane: one working card at a time">{{ card.lane }}</span>

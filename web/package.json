@@ -6,7 +6,8 @@
   "packageManager": "bun@1.4.5",
   "scripts": {
     "dev": "vite",
-    "build": "vue-tsc -b && vite build --emptyOutDir && touch dist/.gitkeep",
+    "typecheck": "bun ./scripts/typecheck.cjs",
+    "build": "bun run typecheck && vite build --emptyOutDir && touch dist/.gitkeep",
     "preview": "vite preview",
     "test": "bun test"
   },

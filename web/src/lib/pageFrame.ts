@@ -73,10 +73,10 @@ const LORVIK_UI_STYLE = `<style id="lorvik-ui">
 :where(:root:not([data-lorvik-ui="bare"])) * { box-sizing: border-box; }
 :where(:root:not([data-lorvik-ui="bare"]) body) {
   margin: 0;
-  padding: 20px;
+  padding: 14px 4px 16px;
   font: 14px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color: var(--fg);
-  background: var(--panel);
+  background: var(--bg);
 }
 :where(:root:not([data-lorvik-ui="bare"])) :is(h1, h2, h3, h4) {
   margin: 1.15em 0 0.45em;
@@ -131,7 +131,7 @@ const LORVIK_UI_STYLE = `<style id="lorvik-ui">
   margin: 10px 0;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: var(--bg);
+  background: var(--panel);
   padding: 8px 12px;
 }
 :where(:root:not([data-lorvik-ui="bare"])) summary {
@@ -144,7 +144,7 @@ const LORVIK_UI_STYLE = `<style id="lorvik-ui">
   margin: 0 0 14px;
   font-size: 0.98rem;
   color: var(--fg);
-  background: var(--bg);
+  background: var(--panel);
   border: 1px solid var(--line);
   border-left: 3px solid var(--accent);
   border-radius: var(--radius);
@@ -157,7 +157,7 @@ const LORVIK_UI_STYLE = `<style id="lorvik-ui">
 }
 .lvk-kpi {
   padding: 10px 12px;
-  background: var(--bg);
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius);
 }
@@ -185,13 +185,13 @@ const LORVIK_UI_STYLE = `<style id="lorvik-ui">
   flex-direction: column;
   gap: 8px;
   padding: 14px;
-  background: var(--bg);
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius);
 }
 .lvk-option.recommended {
   border: 2px solid var(--accent);
-  background: color-mix(in srgb, var(--accent) 6%, var(--bg));
+  background: color-mix(in srgb, var(--accent) 6%, var(--panel));
 }
 .lvk-badge {
   display: inline-flex;
@@ -228,7 +228,7 @@ const LORVIK_UI_STYLE = `<style id="lorvik-ui">
   border: 1px solid var(--line);
   border-left: 3px solid var(--accent);
   border-radius: var(--radius);
-  background: var(--bg);
+  background: var(--panel);
 }
 .lvk-callout.good { border-left-color: var(--good); }
 .lvk-callout.warn { border-left-color: var(--warn); }
@@ -242,12 +242,143 @@ const LORVIK_UI_STYLE = `<style id="lorvik-ui">
 }
 .lvk-step {
   padding: 8px 12px;
-  background: var(--bg);
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   font-weight: 500;
 }
 .lvk-arrow { color: var(--muted); font-weight: 600; }
+.lvk-diagram {
+  margin: 8px 0;
+  padding: 10px;
+  overflow-x: auto;
+  background: var(--sunken);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.lvk-diagram svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.lvk-caption {
+  margin: 8px 0 0;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--fg-2);
+}
+.lvk-caption strong { color: var(--fg); }
+.lvk-svg-box { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+.lvk-svg-box-accent { fill: color-mix(in srgb, var(--accent) 10%, var(--panel)); stroke: var(--accent); stroke-width: 1.75; }
+.lvk-svg-box-good { fill: color-mix(in srgb, var(--good) 10%, var(--panel)); stroke: var(--good); stroke-width: 1.75; }
+.lvk-svg-box-warn { fill: color-mix(in srgb, var(--warn) 12%, var(--panel)); stroke: var(--warn); stroke-width: 1.75; }
+.lvk-svg-box-bad { fill: color-mix(in srgb, var(--bad) 10%, var(--panel)); stroke: var(--bad); stroke-width: 1.75; }
+.lvk-svg-zone { fill: color-mix(in srgb, var(--fg) 3%, transparent); stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.lvk-svg-zone-warn { fill: color-mix(in srgb, var(--warn) 7%, transparent); stroke: var(--warn); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.lvk-svg-label { fill: var(--fg); font-size: 12px; font-weight: 600; }
+.lvk-svg-sub { fill: var(--muted); font-size: 12px; }
+.lvk-svg-arrow { stroke: var(--muted); stroke-width: 1.75; fill: none; }
+.lvk-svg-arrow-accent { stroke: var(--accent); stroke-width: 2; fill: none; }
+.lvk-svg-arrow-warn { stroke: var(--warn); stroke-width: 2; stroke-dasharray: 5 3; fill: none; }
+.lvk-rationale {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  margin-top: 4px;
+  border-top: 1px solid var(--line);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+.lvk-win,
+.lvk-neutral,
+.lvk-hurt {
+  margin: 0;
+  color: var(--fg-2);
+}
+.lvk-win strong { color: var(--good); }
+.lvk-neutral strong { color: var(--warn); }
+.lvk-hurt strong { color: var(--bad); }
+.lvk-matrix {
+  margin: 12px 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  overflow-x: auto;
+}
+.lvk-matrix table { margin: 0; }
+.lvk-matrix [data-lorvik-why] { cursor: pointer; }
+.lvk-matrix [data-lorvik-why].is-active {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+}
+.lvk-matrix-why {
+  padding: 9px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--sunken);
+  font-size: 0.84rem;
+  color: var(--fg-2);
+}
+.lvk-bar {
+  height: 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 22%, transparent);
+  overflow: hidden;
+  margin-top: 4px;
+}
+.lvk-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+}
+.lvk-bar-fill.good { background: var(--good); }
+.lvk-bar-fill.warn { background: var(--warn); }
+.lvk-bar-fill.bad { background: var(--bad); }
+.lvk-bar-fill.accent { background: var(--accent); }
+.lvk-clauses {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0;
+}
+.lvk-clause {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.lvk-clause-num {
+  font: 600 0.82rem/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--muted);
+  min-width: 1.5em;
+}
+.lvk-clause-body {
+  flex: 1 1 220px;
+  color: var(--fg);
+  font-weight: 500;
+}
+button[data-lorvik-flag] {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg);
+  font: 600 0.8rem/1.2 inherit;
+  cursor: pointer;
+}
+button[data-lorvik-flag]:hover {
+  border-color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 12%, var(--panel));
+}
+button[data-lorvik-flag]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 .lvk-pick,
 button[data-lorvik-choice] {
   display: inline-flex;
@@ -280,17 +411,18 @@ button[data-lorvik-choice]:focus-visible {
 </style>`
 
 // The only code of ours in the frame: it reports the document height so the
-// parent can size the frame, and forwards clicks on [data-lorvik-choice] so a
-// visual question page can stage an option in the outer answer form without
-// ever submitting it. The body's bottom margin collapses through <html>, so it
-// is added to the measured height.
-const FRAME_SCRIPT = `<script>(function(){var d=document.documentElement;function s(){var b=document.body,h=d.getBoundingClientRect().height;if(b){h=Math.max(h,b.getBoundingClientRect().bottom+(parseFloat(getComputedStyle(b).marginBottom)||0)+scrollY)}parent.postMessage({lorvikPageHeight:Math.ceil(h)},'*')}addEventListener('load',s);var o=new ResizeObserver(s);o.observe(d);addEventListener('DOMContentLoaded',function(){if(document.body)o.observe(document.body)});addEventListener('click',function(e){var t=e.target&&e.target.closest?e.target.closest('[data-lorvik-choice]'):null;if(!t)return;var c=t.getAttribute('data-lorvik-choice');if(c)parent.postMessage({lorvikPickChoice:c},'*')})})()</script>`
+// parent can size the frame, forwards clicks on [data-lorvik-choice] and
+// [data-lorvik-flag] to the parent without submitting anything, and updates
+// .lvk-matrix-why textContent from [data-lorvik-why] cells. The body's bottom
+// margin collapses through <html>, so it is added to the measured height.
+const FRAME_SCRIPT = `<script>(function(){var d=document.documentElement;function s(){var b=document.body,h=d.getBoundingClientRect().height;if(b){h=Math.max(h,b.getBoundingClientRect().bottom+(parseFloat(getComputedStyle(b).marginBottom)||0)+scrollY)}parent.postMessage({lorvikPageHeight:Math.ceil(h)},'*')}addEventListener('load',s);var o=new ResizeObserver(s);o.observe(d);addEventListener('DOMContentLoaded',function(){if(document.body)o.observe(document.body)});addEventListener('click',function(e){var el=e.target&&e.target.closest?e.target:null;if(!el)return;var ch=el.closest('[data-lorvik-choice]');if(ch){var c=ch.getAttribute('data-lorvik-choice');if(c)parent.postMessage({lorvikPickChoice:c},'*');return}var fl=el.closest('[data-lorvik-flag]');if(fl){var f=fl.getAttribute('data-lorvik-flag');if(f)parent.postMessage({lorvikToggleFlag:f},'*');return}var wy=el.closest('[data-lorvik-why]');if(wy){var m=wy.closest('.lvk-matrix');if(m){var all=m.querySelectorAll('[data-lorvik-why]');for(var i=0;i<all.length;i++)all[i].classList.remove('is-active');wy.classList.add('is-active');var out=m.querySelector('.lvk-matrix-why');if(out)out.textContent=wy.getAttribute('data-lorvik-why')||''}}})})()</script>`
 
 export const PAGE_FRAME_PREFIX = `<!DOCTYPE html><meta http-equiv="Content-Security-Policy" content="${POLICY}">${LORVIK_UI_STYLE}${FRAME_SCRIPT}`
 
 export const PAGE_MIN_HEIGHT = 240
 export const PAGE_MAX_HEIGHT = 4000
 export const CHOICE_MAX_LENGTH = 200
+export const FLAG_MAX_LENGTH = 64
 
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/
 
@@ -317,6 +449,18 @@ export function reportedChoice(data: unknown): string | null {
   if (typeof raw !== 'string' || CONTROL_CHARS.test(raw)) return null
   const trimmed = raw.trim()
   if (!trimmed || trimmed.length > CHOICE_MAX_LENGTH) return null
+  return trimmed
+}
+
+/** The flag id a frame message toggles, or null for anything but exactly { lorvikToggleFlag: clean non-empty string }. */
+export function reportedFlag(data: unknown): string | null {
+  if (typeof data !== 'object' || data === null || Array.isArray(data)) return null
+  const keys = Object.keys(data)
+  if (keys.length !== 1 || keys[0] !== 'lorvikToggleFlag') return null
+  const raw = (data as Record<string, unknown>).lorvikToggleFlag
+  if (typeof raw !== 'string' || CONTROL_CHARS.test(raw)) return null
+  const trimmed = raw.trim()
+  if (!trimmed || trimmed.length > FLAG_MAX_LENGTH) return null
   return trimmed
 }
 

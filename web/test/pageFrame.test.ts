@@ -1,16 +1,18 @@
 import { describe, expect, test } from 'bun:test'
 import {
   CHOICE_MAX_LENGTH,
+  FLAG_MAX_LENGTH,
   PAGE_MAX_HEIGHT,
   PAGE_MIN_HEIGHT,
   matchChoice,
   pageSrcdoc,
   reportedChoice,
+  reportedFlag,
   reportedHeight,
 } from '../src/lib/pageFrame'
 
 describe('pageSrcdoc', () => {
-  test('prepends CSP, lorvik-ui stylesheet, and choice listener before agent markup', () => {
+  test('prepends CSP, lorvik-ui stylesheet, and interaction listeners before agent markup', () => {
     const doc = pageSrcdoc('<h1>Hello</h1>')
     const cspIdx = doc.indexOf('http-equiv="Content-Security-Policy"')
     const styleIdx = doc.indexOf('<style id="lorvik-ui">')
@@ -20,6 +22,13 @@ describe('pageSrcdoc', () => {
     expect(styleIdx).toBeGreaterThan(cspIdx)
     expect(choiceIdx).toBeGreaterThan(styleIdx)
     expect(markupIdx).toBeGreaterThan(choiceIdx)
+    expect(doc).toContain('.lvk-diagram')
+    expect(doc).toContain('.lvk-caption')
+    expect(doc).toContain('.lvk-rationale')
+    expect(doc).toContain('.lvk-matrix')
+    expect(doc).toContain('.lvk-clauses')
+    expect(doc).toContain('lorvikToggleFlag')
+    expect(doc).toContain('data-lorvik-why')
   })
 })
 
@@ -51,6 +60,23 @@ describe('reportedChoice', () => {
     expect(reportedChoice({ lorvikPickChoice: 'A\nB' })).toBeNull()
     expect(reportedChoice({ lorvikPickChoice: 'A\u001b[31m' })).toBeNull()
     expect(reportedChoice({ lorvikPickChoice: 'x'.repeat(CHOICE_MAX_LENGTH + 1) })).toBeNull()
+  })
+})
+
+describe('reportedFlag', () => {
+  test('accepts a clean single-key flag payload and trims whitespace', () => {
+    expect(reportedFlag({ lorvikToggleFlag: '  2  ' })).toBe('2')
+    expect(reportedFlag({ lorvikToggleFlag: 'clause-3' })).toBe('clause-3')
+  })
+
+  test('rejects extra keys, control characters, empty strings, non-strings, and oversized ids', () => {
+    expect(reportedFlag(null)).toBeNull()
+    expect(reportedFlag(['1'])).toBeNull()
+    expect(reportedFlag({ lorvikToggleFlag: 1 })).toBeNull()
+    expect(reportedFlag({ lorvikToggleFlag: '1', extra: true })).toBeNull()
+    expect(reportedFlag({ lorvikToggleFlag: '   ' })).toBeNull()
+    expect(reportedFlag({ lorvikToggleFlag: '1\n2' })).toBeNull()
+    expect(reportedFlag({ lorvikToggleFlag: 'x'.repeat(FLAG_MAX_LENGTH + 1) })).toBeNull()
   })
 })
 

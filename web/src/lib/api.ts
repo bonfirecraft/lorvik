@@ -26,6 +26,7 @@ import type {
   Invite,
   KeepCard,
   LinkCards,
+  LinkKind,
   LiveClaim,
   Lock,
   Login,
@@ -376,6 +377,10 @@ export const api = {
 
   linkCards: (slug: string, n: number, body: LinkCards) =>
     request<Card>('POST', `${cardPath(slug, n)}/links`, { body }),
+  unlinkCards: (slug: string, n: number, kind: LinkKind, to: number, project?: string) =>
+    request<void>('DELETE', `${cardPath(slug, n)}/links/${enc(kind)}/${to}`, {
+      query: project ? { project } : undefined,
+    }),
 
   uploadAttachment: (slug: string, n: number, body: CreateAttachment) =>
     request<Attachment>('POST', `${cardPath(slug, n)}/attachments`, { body }),

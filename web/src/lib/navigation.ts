@@ -15,6 +15,7 @@ export interface NavSection {
 export const sections: NavSection[] = [
   // The project route opens the Board or the Map, whichever the viewer was last on.
   { name: 'project', label: 'Board', names: ['board', 'map', 'card'], project: true, bar: true, keys: 'g b' },
+  { name: 'review', label: 'Review', names: ['review'], bar: true, keys: 'g r' },
   { name: 'decisions', label: 'Decisions', names: ['decisions'], bar: true, keys: 'g d' },
   { name: 'stories', label: 'Stories', names: ['stories'], bar: true, keys: 'g s' },
   { name: 'notes', label: 'Notes', names: ['notes', 'note', 'note-edit'], bar: true, keys: 'g n' },

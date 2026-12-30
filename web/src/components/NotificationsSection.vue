@@ -136,6 +136,14 @@ async function testHook(id: string): Promise<void> {
   })
 }
 
+async function toggleHookStatus(w: Webhook): Promise<void> {
+  const next = w.status === 'active' ? 'suspended' : 'active'
+  await run(async () => {
+    await api.updateWebhook(w.id, { status: next })
+    webhooks.value = (await api.listWebhooks()).items
+  })
+}
+
 async function removeHook(id: string): Promise<void> {
   if (!window.confirm('Delete this webhook?')) return
   await run(async () => {
@@ -212,6 +220,7 @@ onMounted(() => void load())
             :key="ev"
             type="button"
             class="badge cursor-pointer"
+            :aria-pressed="events.includes(ev)"
             :class="events.includes(ev) ? 'border-fg text-fg font-medium' : 'text-muted'"
             @click="toggleEvent(ev)"
           >
@@ -243,6 +252,9 @@ onMounted(() => void load())
             </p>
           </div>
           <div class="flex items-center gap-2">
+            <button type="button" class="btn" :disabled="busy" @click="toggleHookStatus(w)">
+              {{ w.status === 'active' ? 'Suspend' : 'Enable' }}
+            </button>
             <button type="button" class="btn" :disabled="busy" @click="testHook(w.id)">Test</button>
             <button type="button" class="btn btn-danger" :disabled="busy" @click="removeHook(w.id)">Delete</button>
           </div>

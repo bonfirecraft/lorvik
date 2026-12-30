@@ -1,5 +1,6 @@
 import { STATUS_ORDER, isClosed } from '../cards'
 import type { CardBrief } from '../types'
+import { countOpenNonVerify, pickVerifyChild, verifyGateState } from '../verifyGate'
 import { aloneGroup, countIn, groupOfCard } from './collapse'
 import { cardId, groupNodeId, isUndirected, laneId, noteId, NO_LANE, type EdgeKind, type GraphEdge, type GraphModel, type GroupBox, type LaneBox, type MapFilters, type MapSource, type StoryBox } from './types'
 
@@ -40,17 +41,29 @@ function buildCards(src: MapSource, f: MapFilters): GraphModel {
     }
   }
 
-  const cards = src.cards.filter((c) => c.kind !== 'story' && kinds.has(c.kind) && passes(c, f))
+  const isStoryVerify = (c: CardBrief): boolean => Boolean(c.verify && parentOf.has(c.number))
+  const verifyParent = new Map<number, number>()
+  for (const c of src.cards) {
+    if (isStoryVerify(c)) verifyParent.set(c.number, parentOf.get(c.number)!)
+  }
+
+  const cards = src.cards.filter((c) => c.kind !== 'story' && !isStoryVerify(c) && kinds.has(c.kind) && passes(c, f))
+  const matchingVerify = src.cards.filter((c) => isStoryVerify(c) && kinds.has(c.kind) && passes(c, f))
   const visibleKids = new Set<number>()
   for (const c of cards) {
     const p = parentOf.get(c.number)
     if (p) visibleKids.add(p)
   }
+  for (const c of matchingVerify) {
+    const p = parentOf.get(c.number)
+    if (p) visibleKids.add(p)
+  }
   const storyCards = kinds.has('story') ? src.cards.filter((c) => c.kind === 'story' && (visibleKids.has(c.number) || passes(c, f))) : []
 
+  const endId = (n: number): string => cardId(verifyParent.get(n) ?? n)
   const ids = new Set<string>([...cards, ...storyCards].map((c) => cardId(c.number)))
   const notes = kinds.has('note')
-    ? src.notes.map((n) => ({ ...n, mentions: n.mentions.filter((m) => ids.has(cardId(m))) })).filter((n) => n.mentions.length)
+    ? src.notes.map((n) => ({ ...n, mentions: n.mentions.filter((m) => ids.has(endId(m))) })).filter((n) => n.mentions.length)
     : []
   const drawn = new Set([...ids, ...notes.map((n) => noteId(n.slug))])
   const edges = new Map<string, GraphEdge>()
@@ -61,10 +74,10 @@ function buildCards(src: MapSource, f: MapFilters): GraphModel {
   }
   for (const l of src.links) {
     if (parentOf.get(l.from) === l.to || parentOf.get(l.to) === l.from) continue
-    add(l.kind, cardId(l.from), cardId(l.to))
+    add(l.kind, endId(l.from), endId(l.to))
   }
 
-  for (const n of notes) for (const m of n.mentions) add('mention', cardId(m), noteId(n.slug))
+  for (const n of notes) for (const m of n.mentions) add('mention', endId(m), noteId(n.slug))
   const edgeList = [...edges.values()]
   const linked = new Set(edgeList.flatMap((e) => [e.source, e.target]))
 
@@ -77,11 +90,17 @@ function buildCards(src: MapSource, f: MapFilters): GraphModel {
 
   const storyBoxes: StoryBox[] = stories.map((s) => {
     const all = childrenOf.get(s.number) ?? []
+    const verify = pickVerifyChild(all)
+    const openSiblings = countOpenNonVerify(all)
+    const verifyState = verify ? verifyGateState(verify, openSiblings) : undefined
     // Until the server's counts arrive, the loaded children are the best guess.
     const progress = src.progress.get(s.number) ?? { done: all.filter((c) => isClosed(c.status)).length, total: all.length }
     return {
       card: s,
       children: plain.filter((c) => parentOf.get(c.number) === s.number).sort(byStatus),
+      verify,
+      verifyState,
+      verifyOpenSiblings: openSiblings,
       ...progress,
     }
   })
@@ -92,7 +111,8 @@ function buildCards(src: MapSource, f: MapFilters): GraphModel {
     .map(([lane, list]) => ({ lane, children: list.sort(byStatus) }))
     .sort((a, b) => (a.lane === '' ? 1 : b.lane === '' ? -1 : a.lane.localeCompare(b.lane)))
 
-  return { cards: plain, stories: storyBoxes, notes, edges: edgeList, lanes, groups: [], shown: plain.length + stories.length }
+  const absorbedShown = matchingVerify.filter((v) => boxes.has(parentOf.get(v.number)!)).length
+  return { cards: plain, stories: storyBoxes, notes, edges: edgeList, lanes, groups: [], shown: plain.length + stories.length + absorbedShown }
 }
 
 /**

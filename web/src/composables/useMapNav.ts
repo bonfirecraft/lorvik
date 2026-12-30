@@ -40,7 +40,9 @@ export function useMapNav(pane: Ref<HTMLElement | null>, nodes: () => PlacedNode
   ])
 
   useCardActionKeys('page', () => {
-    const el = focusedNode()?.querySelector<HTMLElement>('[data-card]')
+    const active = document.activeElement
+    const direct = active instanceof HTMLElement && pane.value?.contains(active) ? active.closest<HTMLElement>('[data-card]') : null
+    const el = direct ?? focusedNode()?.querySelector<HTMLElement>('[data-card]')
     return el ? { slug: slug(), number: Number(el.dataset.card) } : null
   }, 'Focus a card first: Tab or the arrow keys walk the map')
 }

@@ -1,28 +1,41 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import ActorName from '../components/ActorName.vue'
+import CardLink from '../components/card/CardLink.vue'
+import CardPanel from '../components/card/CardPanel.vue'
 import ErrorBanner from '../components/ErrorBanner.vue'
 import LoadState from '../components/LoadState.vue'
+import ScopeSelect from '../components/ScopeSelect.vue'
 import StatusBadge from '../components/StatusBadge.vue'
+import { useCardPanel } from '../composables/useCardPanel'
+import { useEventRefresh } from '../composables/useEventRefresh'
+import { useListScope } from '../composables/useListScope'
 import { api } from '../lib/api'
 import { projects } from '../lib/projects'
 import { formatHours, formatPct, segmentClass } from '../lib/pulseFormat'
-import type { Pulse, PulseWindow } from '../lib/types'
+import { verifyGateSwatchVar, verifyGateState } from '../lib/verifyGate'
+import type { CardStatus, Pulse, PulseWindow } from '../lib/types'
+import IconShieldCheck from '~icons/lucide/shield-check'
 
 const WINDOWS: PulseWindow[] = ['24h', '7d', '30d', '90d']
 
 const selectedWindow = ref<PulseWindow>('7d')
-const selectedProject = ref<string>('all')
+const scope = useListScope()
+const panel = useCardPanel()
 const pulse = ref<Pulse | null>(null)
 const loading = ref(true)
 const error = ref<unknown>(null)
 
-const activeProjects = computed(() => projects.list.filter((p) => p.status === 'active'))
+const projectParam = computed(() => (scope.value === 'project' && projects.current ? projects.current : 'all'))
+
+function gateColor(state?: CardStatus): string {
+  return state ? verifyGateSwatchVar(verifyGateState({ status: state }, 0)) : 'var(--color-muted)'
+}
 
 async function load(): Promise<void> {
   loading.value = true
   try {
-    pulse.value = await api.pulse(selectedProject.value, selectedWindow.value)
+    pulse.value = await api.pulse(projectParam.value, selectedWindow.value)
     error.value = null
   } catch (e) {
     error.value = e
@@ -31,29 +44,33 @@ async function load(): Promise<void> {
   }
 }
 
-watch([selectedWindow, selectedProject], () => void load())
+watch([selectedWindow, scope, () => projects.current], () => void load())
+useEventRefresh({
+  slug: () => '',
+  source: () => [],
+  match: (e) => e.type.startsWith('card.'),
+  reload: () => void load(),
+  delay: 400,
+})
 onMounted(() => void load())
 </script>
 
 <template>
-  <div class="space-y-6">
+  <div class="page">
     <header class="flex flex-wrap items-center justify-between gap-3">
       <div>
         <h1 class="page-title">Pulse</h1>
         <p class="meta">Operational flow health, wait bottlenecks, thrashing radar, and story timelines.</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <select v-model="selectedProject" class="field field-auto" aria-label="Project scope">
-          <option value="all">All projects</option>
-          <option v-for="p in activeProjects" :key="p.slug" :value="p.slug">{{ p.name }}</option>
-        </select>
-        <div class="flex items-center gap-1" role="group" aria-label="Time window">
+        <ScopeSelect v-model="scope" />
+        <div class="cells" role="group" aria-label="Time window">
           <button
             v-for="w in WINDOWS"
             :key="w"
             type="button"
-            class="btn"
-            :class="{ 'btn-primary': selectedWindow === w }"
+            class="cell"
+            :aria-pressed="selectedWindow === w"
             @click="selectedWindow = w"
           >
             {{ w }}
@@ -122,9 +139,9 @@ onMounted(() => void load())
           <ul v-else class="list">
             <li v-for="tc in pulse.thrashing_cards" :key="`${tc.project}-${tc.number}`" class="list-row flex-wrap items-center justify-between gap-2">
               <div class="min-w-0">
-                <router-link class="lnk font-medium" :to="{ name: 'card', params: { slug: tc.project, number: tc.number } }">
+                <CardLink :slug="tc.project" :number="tc.number" class="lnk font-medium" @open="panel.open(tc.project, tc.number)">
                   <span class="ident">#{{ tc.number }}</span> {{ tc.title }}
-                </router-link>
+                </CardLink>
                 <p class="meta">{{ tc.reason }}</p>
               </div>
               <StatusBadge :status="tc.status" />
@@ -160,11 +177,19 @@ onMounted(() => void load())
           <li v-for="st in pulse.story_timelines" :key="`${st.project}-${st.number}`" class="space-y-1">
             <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
               <div class="flex min-w-0 items-center gap-2">
-                <router-link class="lnk truncate font-medium" :to="{ name: 'card', params: { slug: st.project, number: st.number } }">
+                <CardLink :slug="st.project" :number="st.number" class="lnk truncate font-medium" @open="panel.open(st.project, st.number)">
                   <span class="ident">#{{ st.number }}</span> {{ st.title }}
-                </router-link>
+                </CardLink>
                 <StatusBadge :status="st.status" />
-                <span v-if="st.has_verify" class="badge badge-tight">verify: {{ st.verify_state }}</span>
+                <span
+                  v-if="st.has_verify"
+                  class="story-gate-pill shrink-0"
+                  :style="{ '--vc': gateColor(st.verify_state) }"
+                >
+                  <span class="gate-dot" aria-hidden="true"></span>
+                  <IconShieldCheck class="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span class="ident">verify: {{ st.verify_state ?? 'pending' }}</span>
+                </span>
               </div>
               <span class="meta">{{ formatHours(st.total_hours) }}</span>
             </div>
@@ -182,5 +207,6 @@ onMounted(() => void load())
         </ul>
       </section>
     </template>
+    <CardPanel v-if="panel.number.value" :slug="panel.slug.value" :number="panel.number.value" @close="panel.close()" />
   </div>
 </template>

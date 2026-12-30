@@ -17,10 +17,11 @@ export interface HiddenContext {
 }
 
 export function hiddenContext(filters: MapFilters, mode: MapMode, model: GraphModel, loaded: CardBrief[]): HiddenContext {
+  const absorbed = model.stories.flatMap((s) => (s.verify ? [s.verify] : []))
   return {
     filters,
     mode,
-    drawn: new Set([...model.cards, ...model.stories.map((s) => s.card)].map((c) => c.number)),
+    drawn: new Set([...model.cards, ...model.stories.map((s) => s.card), ...absorbed].map((c) => c.number)),
     boxes: new Set(model.groups.map((b) => b.key)),
     loaded: new Set(loaded.map((c) => c.number)),
   }

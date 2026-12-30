@@ -9,6 +9,7 @@ import IconDiamond from '~icons/lucide/diamond'
 import IconFileText from '~icons/lucide/file-text'
 import IconLayers from '~icons/lucide/layers'
 import IconLink from '~icons/lucide/link'
+import IconPlus from '~icons/lucide/plus'
 import IconRotateCw from '~icons/lucide/rotate-cw'
 import IconSquareCheck from '~icons/lucide/square-check'
 
@@ -20,6 +21,7 @@ defineProps<{
   shown: number
   total: number
   busy: boolean
+  canAdd?: boolean
 }>()
 const emit = defineEmits<{
   status: [CardStatus]
@@ -30,6 +32,7 @@ const emit = defineEmits<{
   search: [string]
   next: []
   refresh: []
+  add: []
 }>()
 
 const KINDS: Record<MapKind, { label: string; icon: typeof IconLayers }> = {
@@ -80,6 +83,7 @@ defineExpose({ focusSearch: () => box.value?.focus() })
     </div>
     <span class="text-sm text-muted tabular" role="status">Showing {{ shown }} of {{ total }}</span>
     <div class="ml-auto flex items-center gap-3">
+      <button v-if="canAdd" type="button" class="btn btn-primary" @click="emit('add')"><IconPlus />Add card</button>
       <button type="button" class="btn btn-quiet btn-icon" aria-label="Reload the map" title="Reload" :disabled="busy" @click="emit('refresh')"><IconRotateCw :class="busy ? 'animate-spin' : ''" /></button>
       <SearchBox ref="box" :search="search" @search="emit('search', $event)" @next="emit('next')" />
     </div>

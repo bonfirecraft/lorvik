@@ -21,7 +21,7 @@ const { dialog: panel, dialogEvents } = useModalDialog(() => emit('close'), {
     ref="panel"
     tabindex="-1"
     class="m-0 ml-auto flex h-full max-h-none w-full flex-col border-l-2 border-fg bg-canvas p-0 text-fg backdrop:bg-scrim focus:outline-none"
-    :class="wide ? 'max-w-[clamp(42rem,55vw,64rem)]' : 'max-w-2xl'"
+    :class="wide ? 'max-w-[clamp(46rem,72vw,76rem)]' : 'max-w-2xl'"
     :aria-labelledby="labelledby"
     :data-keymap="keymap"
     v-on="dialogEvents"
@@ -32,7 +32,7 @@ const { dialog: panel, dialogEvents } = useModalDialog(() => emit('close'), {
         <kbd class="kbd">Esc</kbd><IconX />
       </button>
     </div>
-    <div class="flex-1 overflow-y-auto p-5">
+    <div class="flex-1 overflow-y-auto px-6 py-5">
       <slot />
     </div>
   </dialog>

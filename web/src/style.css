@@ -210,8 +210,31 @@
     @apply h-8 w-full px-2 text-sm;
     border: var(--rule-hair) solid var(--color-fg);
     border-radius: var(--radius-control);
-    background: var(--color-panel);
+    background-color: var(--color-panel);
     color: var(--color-fg);
+  }
+  select.field {
+    -webkit-appearance: none;
+    appearance: none;
+    cursor: pointer;
+    align-items: center;
+    padding-block: 0;
+    padding-inline: 0.625rem 1.875rem;
+    line-height: calc(2rem - 2 * var(--rule-hair));
+    border-color: var(--color-ink-rule);
+    background-image: var(--icon-chevron);
+    background-repeat: no-repeat;
+    background-position: right 0.5rem center;
+    background-size: 0.95rem 0.95rem;
+  }
+  select.field:hover:not(:disabled) {
+    background-color: var(--color-sunken);
+    border-color: var(--color-fg);
+  }
+  select.field option {
+    background-color: var(--color-panel);
+    color: var(--color-fg);
+    line-height: normal;
   }
   textarea.field {
     @apply h-auto py-1.5;
@@ -221,7 +244,7 @@
   }
   .field:disabled {
     @apply cursor-not-allowed;
-    background: var(--color-sunken);
+    background-color: var(--color-sunken);
     border-color: var(--color-line);
     color: var(--color-muted);
   }
@@ -316,6 +339,20 @@
     background: color-mix(in srgb, var(--color-question) 6%, var(--color-panel));
     border: var(--rule-bar) solid var(--color-question);
     border-radius: var(--radius-panel);
+  }
+  .needs-plate .plate-link {
+    @apply inline-flex h-5 items-center px-2 text-xs font-medium whitespace-nowrap no-underline;
+    color: var(--color-accent-fg);
+    border: var(--rule-hair) solid color-mix(in oklch, var(--color-accent-fg) 45%, transparent);
+    border-radius: var(--radius-control);
+  }
+  .needs-plate .plate-link:hover {
+    background: var(--color-accent-fg);
+    color: var(--color-question);
+  }
+  .row-flagged {
+    background: color-mix(in oklch, var(--color-st-working) 11%, var(--color-panel));
+    border-color: color-mix(in oklch, var(--color-st-working) 55%, var(--color-line));
   }
   /* The status square: the line colour beside its name, as on a network map. */
   .swatch {
@@ -581,4 +618,59 @@
     border-radius: var(--radius-panel);
     background: color-mix(in oklch, var(--color-danger) 6%, var(--color-panel));
   }
+
+  /* Verification gates: compact single-line strip on Board and inbuilt pill on story tiles. */
+  .verify-tile {
+    @apply px-2.5 py-1.5;
+    background: color-mix(in oklch, var(--vc, var(--color-muted)) 9%, var(--color-sunken));
+    border: var(--rule-hair) dashed color-mix(in oklch, var(--vc, var(--color-muted)) 55%, var(--color-line));
+    border-radius: var(--radius-panel);
+    color: var(--color-fg);
+    transition: border-color var(--dur-micro) steps(1), background-color var(--dur-micro) steps(1);
+  }
+  .verify-tile:hover {
+    border-style: solid;
+    border-color: var(--color-fg);
+    background: color-mix(in oklch, var(--vc, var(--color-muted)) 16%, var(--color-sunken));
+  }
+  .story-gate-pill {
+    @apply inline-flex h-5 items-center gap-1.5 px-2 text-xs leading-none;
+    color: var(--color-fg);
+    border-radius: 999px;
+    border: var(--rule-hair) dashed color-mix(in oklch, var(--vc, var(--color-muted)) 55%, var(--color-line));
+    background: color-mix(in oklch, var(--vc, var(--color-muted)) 10%, var(--color-sunken));
+  }
+  .gate-dot {
+    @apply h-1.5 w-1.5 shrink-0 rounded-full;
+    background: var(--vc, var(--color-muted));
+  }
+  .is-queued .gate-dot {
+    background: transparent;
+    border: 1.5px solid var(--vc, var(--color-muted));
+  }
+}
+
+/* Suppress Blink base-select's built-in ▼ ::picker-icon in embedded Chromium webviews
+   so only Wayfind's --icon-chevron renders, and theme the in-DOM base-select popup. */
+select.field {
+  -webkit-appearance: none;
+  appearance: none;
+}
+select.field::picker-icon {
+  display: none !important;
+}
+select.field::picker(select) {
+  background-color: var(--color-panel);
+  color: var(--color-fg);
+  border: var(--rule-hair) solid var(--color-ink-rule);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-float);
+  padding-block: 0.25rem;
+}
+select.field option {
+  padding: 0.25rem 0.625rem;
+}
+select.field option:hover,
+select.field option:focus {
+  background-color: var(--color-sunken);
 }
