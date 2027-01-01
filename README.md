@@ -6,6 +6,17 @@ Agents pull ready work, claim cards, attach visual HTML explanations, ask questi
 
 ![Lorvik Review Deck showing a side-by-side trust boundary SVG diagram with recommendation callout and confirmation bar](docs/assets/review-deck-diagram.png)
 
+## Why Lorvik (and what it is not)
+
+Lorvik is built for developers who already work with CLI and desktop coding agents such as Claude Code, Codex, Antigravity, OpenCode, Gemini CLI, and Cursor. It is not a cloud runner that hosts agents inside the product, and it never gets in the way of your terminal, editor, workflows, or model subscriptions. Instead, it serves as the shared interface where you hand off ready work, answer visual questions, settle atomic decisions, track delivery health, and wake your existing live agent sessions over SSE the moment you respond.
+
+| Agent harnesses and cloud runners | Lorvik |
+|---|---|
+| Run models and execute code inside the platform | Never spawns agents or owns model loops |
+| Replace your terminal, IDE, or agent subscription | Works alongside your existing CLI and desktop agents |
+| Keep prompts, approvals, and diffs inside one vendor chat | Gives every agent one visual board, Review Deck, and audit log |
+| Poll or restart sessions when a human answers | Wakes your live local session over SSE with open files and context intact |
+
 ## Screenshots
 
 | Interactive trade-off matrix with cell rationale | Atomic decision review with per-clause flagging |
@@ -176,6 +187,14 @@ Either way, invite others by GitHub username on the Access page.
 - `docs/requirements/`: current contract for each area of the product
 - `docs/adr/`: architecture decision records
 - `docs/research/`: notes that informed the design
+
+## Contributing
+
+Contributions are welcome, including bug reports, workflow ideas, documentation improvements, and pull requests.
+
+- Start with `AGENTS.md` for local Go and Bun build, lint, and test commands (`task check`, `task test:sqlite`, `task test:integration`, `task web:build`).
+- Check `docs/requirements/` for the current contract of the area you are changing.
+- Open pull requests against `prime` and tick the [bonfirecraft Contributor Agreement v1](https://github.com/bonfirecraft/.github/blob/cla-v1/CLA.md) checkbox in the PR description (see `LICENSING.md`).
 
 ## Licensing
 
