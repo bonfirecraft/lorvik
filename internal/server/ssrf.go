@@ -24,10 +24,12 @@ var blockedIPPrefixes = []netip.Prefix{
 
 var errBlockedDestination = errors.New("outbound destination address is not allowed")
 
+const outboundTimeout = 10 * time.Second
+
 // outboundHTTPClient builds an HTTP client with SSRF protection (validating
 // resolved IPs before dialing) and disabled redirects so a webhook cannot
 // redirect to an internal address.
-func outboundHTTPClient(timeout time.Duration, allowInsecure bool) *http.Client {
+func outboundHTTPClient(allowInsecure bool) *http.Client {
 	dialer := &net.Dialer{Timeout: 5 * time.Second, KeepAlive: 30 * time.Second}
 	transport := &http.Transport{
 		Proxy:               nil,
@@ -58,7 +60,7 @@ func outboundHTTPClient(timeout time.Duration, allowInsecure bool) *http.Client 
 		},
 	}
 	return &http.Client{
-		Timeout:   timeout,
+		Timeout:   outboundTimeout,
 		Transport: transport,
 		CheckRedirect: func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse

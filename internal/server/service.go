@@ -24,6 +24,7 @@ type txOutboxStore struct {
 	outbox *[]queuedNotification
 }
 
+// WithTx runs fn inside a nested transaction wrapper that preserves notification buffering.
 func (t txOutboxStore) WithTx(ctx context.Context, fn func(tx Store) error) error {
 	return t.Store.WithTx(ctx, func(inner Store) error {
 		return fn(txOutboxStore{Store: inner, outbox: t.outbox})
@@ -76,7 +77,7 @@ func NewService(store Store, ids *domain.IDGen, now func() time.Time, logger *sl
 		aside:          func(f func()) { go f() },
 		notifyCtx:      context.Background(),
 		vapidSubject:   "mailto:admin@lorvik.local",
-		outboundClient: outboundHTTPClient(10*time.Second, false),
+		outboundClient: outboundHTTPClient(false),
 	}
 	s.notifyAside = func(f func()) { s.notifyWG.Go(f) }
 	return s

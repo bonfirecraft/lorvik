@@ -1440,16 +1440,46 @@ type PushSubscriptionList struct {
 
 // Pulse is the response of GET /pulse: operational health and flow analytics.
 type Pulse struct {
-	Window         string          `json:"window" enum:"24h,7d,30d,90d"`
-	Project        string          `json:"project"`
-	GeneratedAt    time.Time       `json:"generated_at"`
-	Summary        PulseSummary    `json:"summary"`
-	ThrashingCards []ThrashingCard `json:"thrashing_cards"`
-	ActorScorecard []ActorPulse    `json:"actor_scorecard"`
-	StoryTimelines []StoryTimeline `json:"story_timelines"`
-	DecisionsOpen  int             `json:"decisions_open"`
-	OpenQuestions  int             `json:"open_questions"`
-	StalledClaims  int             `json:"stalled_claims"`
+	Window            string             `json:"window" enum:"24h,7d,30d,90d"`
+	Project           string             `json:"project"`
+	GeneratedAt       time.Time          `json:"generated_at"`
+	Summary           PulseSummary       `json:"summary"`
+	DailyActivity     []PulseDay         `json:"daily_activity"`
+	StalledClaimCards []StalledClaimCard `json:"stalled_claim_cards"`
+	Projects          []ProjectPulse     `json:"projects"`
+	ThrashingCards    []ThrashingCard    `json:"thrashing_cards"`
+	ActorScorecard    []ActorPulse       `json:"actor_scorecard"`
+	StoryTimelines    []StoryTimeline    `json:"story_timelines"`
+	DecisionsOpen     int                `json:"decisions_open"`
+	OpenQuestions     int                `json:"open_questions"`
+	StalledClaims     int                `json:"stalled_claims"`
+}
+
+// PulseDay holds throughput and human-ask counts for one bucket in a Pulse window.
+type PulseDay struct {
+	Date      string `json:"date"`
+	Completed int    `json:"completed"`
+	HumanAsks int    `json:"human_asks"`
+}
+
+// StalledClaimCard identifies a live claim held longer than two hours.
+type StalledClaimCard struct {
+	Project string  `json:"project"`
+	Number  int64   `json:"number"`
+	Title   string  `json:"title"`
+	Holder  Actor   `json:"holder"`
+	Session string  `json:"session,omitempty"`
+	Hours   float64 `json:"hours"`
+}
+
+// ProjectPulse summarises live load and window outcomes for one project.
+type ProjectPulse struct {
+	Slug          string `json:"slug"`
+	Name          string `json:"name"`
+	Working       int    `json:"working"`
+	AwaitingHuman int    `json:"awaiting_human"`
+	Completed     int    `json:"completed"`
+	Thrashing     int    `json:"thrashing"`
 }
 
 // PulseSummary holds top-level operational flow metrics for the selected window.
@@ -1494,16 +1524,18 @@ type ActorPulse struct {
 
 // StoryTimeline is a visual swimlane timeline for one recent story.
 type StoryTimeline struct {
-	Project     string            `json:"project"`
-	Number      int64             `json:"number"`
-	Title       string            `json:"title"`
-	Status      string            `json:"status"`
-	StartedAt   time.Time         `json:"started_at"`
-	EndedAt     time.Time         `json:"ended_at"`
-	TotalHours  float64           `json:"total_hours"`
-	Segments    []TimelineSegment `json:"segments"`
-	HasVerify   bool              `json:"has_verify"`
-	VerifyState string            `json:"verify_state,omitempty"`
+	Project       string            `json:"project"`
+	Number        int64             `json:"number"`
+	Title         string            `json:"title"`
+	Status        string            `json:"status"`
+	StartedAt     time.Time         `json:"started_at"`
+	EndedAt       time.Time         `json:"ended_at"`
+	TotalHours    float64           `json:"total_hours"`
+	DoneChildren  int               `json:"done_children"`
+	TotalChildren int               `json:"total_children"`
+	Segments      []TimelineSegment `json:"segments"`
+	HasVerify     bool              `json:"has_verify"`
+	VerifyState   string            `json:"verify_state,omitempty"`
 }
 
 // TimelineSegment is one phase block inside a StoryTimeline.

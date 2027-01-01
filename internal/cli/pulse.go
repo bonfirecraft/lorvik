@@ -59,6 +59,13 @@ func printPulse(p *cmdutil.Printer, pl apitypes.Pulse) {
 		s.ActiveSharePct, s.WaitingSharePct, s.BlockedSharePct, s.ClaimExpiryRatePct, s.ReopenCount, s.BugsFiled)
 	p.Line("  live: %d open questions  %d open decisions  %d stalled claims",
 		pl.OpenQuestions, pl.DecisionsOpen, pl.StalledClaims)
+	if len(pl.StalledClaimCards) > 0 {
+		p.Line("")
+		p.Line("Stalled claims (>2h):")
+		for _, sc := range pl.StalledClaimCards {
+			p.Line("  #%d  %.1fh  %s  (%s:%s)", sc.Number, sc.Hours, sc.Title, sc.Holder.Kind, sc.Holder.ID)
+		}
+	}
 	if len(pl.ThrashingCards) > 0 {
 		p.Line("")
 		p.Line("Thrashing cards:")

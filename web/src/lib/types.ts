@@ -864,6 +864,30 @@ export interface TimelineSegment {
   pct: number
 }
 
+export interface PulseDay {
+  date: string
+  completed: number
+  human_asks: number
+}
+
+export interface StalledClaimCard {
+  project: string
+  number: number
+  title: string
+  holder: Actor
+  session?: string
+  hours: number
+}
+
+export interface ProjectPulse {
+  slug: string
+  name: string
+  working: number
+  awaiting_human: number
+  completed: number
+  thrashing: number
+}
+
 export interface StoryTimeline {
   project: string
   number: number
@@ -872,6 +896,8 @@ export interface StoryTimeline {
   started_at: string
   ended_at: string
   total_hours: number
+  done_children: number
+  total_children: number
   segments: TimelineSegment[]
   has_verify: boolean
   verify_state?: CardStatus
@@ -882,6 +908,9 @@ export interface Pulse {
   project: string
   generated_at: string
   summary: PulseSummary
+  daily_activity: PulseDay[]
+  stalled_claim_cards: StalledClaimCard[]
+  projects: ProjectPulse[]
   thrashing_cards: ThrashingCard[]
   actor_scorecard: ActorPulse[]
   story_timelines: StoryTimeline[]

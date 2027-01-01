@@ -68,7 +68,7 @@ func New(d Deps) (*Server, error) {
 			svc.vapidSubject = d.Config.VAPIDSubject
 		}
 		svc.allowInsecureWebhooks = d.Config.AllowInsecureWebhooks
-		svc.outboundClient = outboundHTTPClient(10*time.Second, d.Config.AllowInsecureWebhooks)
+		svc.outboundClient = outboundHTTPClient(d.Config.AllowInsecureWebhooks)
 		trusted, err := d.Config.Proxies()
 		if err != nil {
 			return nil, err

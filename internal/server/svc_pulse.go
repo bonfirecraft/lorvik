@@ -16,18 +16,27 @@ import (
 )
 
 type pulseCardStats struct {
+	kind           domain.CardKind
 	reopens        int
 	expiredClaims  int
 	waitingBounces int
 	comments       int
 	firstWorking   *time.Time
 	doneAt         *time.Time
+	lastCloser     *domain.ActorRef
 	activeHours    float64
 	waitingHours   float64
 	blockedHours   float64
 	lastState      domain.Status
 	lastStateAt    time.Time
 	hasState       bool
+}
+
+type pulseBucketSpec struct {
+	start   time.Time
+	step    time.Duration
+	count   int
+	labelFn func(time.Time) string
 }
 
 func pulseWindowDuration(raw string) (string, time.Duration, error) {
@@ -45,6 +54,67 @@ func pulseWindowDuration(raw string) (string, time.Duration, error) {
 	}
 }
 
+func makePulseBuckets(winName string, since, now time.Time) ([]apitypes.PulseDay, pulseBucketSpec) {
+	startUTC := since.UTC()
+	nowUTC := now.UTC()
+	var spec pulseBucketSpec
+	switch winName {
+	case "24h":
+		step := 2 * time.Hour
+		spec = pulseBucketSpec{
+			start:   startUTC,
+			step:    step,
+			count:   12,
+			labelFn: func(t time.Time) string { return t.Format("15:00") },
+		}
+	case "30d":
+		step := 24 * time.Hour
+		spec = pulseBucketSpec{
+			start:   startUTC,
+			step:    step,
+			count:   30,
+			labelFn: func(t time.Time) string { return t.Format("01-02") },
+		}
+	case "90d":
+		step := 7 * 24 * time.Hour
+		spec = pulseBucketSpec{
+			start:   startUTC,
+			step:    step,
+			count:   13,
+			labelFn: func(t time.Time) string { return t.Format("01-02") },
+		}
+	default: // 7d
+		step := 24 * time.Hour
+		spec = pulseBucketSpec{
+			start:   startUTC,
+			step:    step,
+			count:   7,
+			labelFn: func(t time.Time) string { return t.Format("01-02") },
+		}
+	}
+	days := make([]apitypes.PulseDay, spec.count)
+	for i := range spec.count {
+		labelAt := spec.start.Add(time.Duration(i+1) * spec.step)
+		if labelAt.After(nowUTC) {
+			labelAt = nowUTC
+		}
+		days[i] = apitypes.PulseDay{Date: spec.labelFn(labelAt)}
+	}
+	return days, spec
+}
+
+func pulseBucketIndex(spec pulseBucketSpec, at time.Time) int {
+	t := at.UTC()
+	if t.Before(spec.start) {
+		return -1
+	}
+	idx := int(t.Sub(spec.start) / spec.step)
+	if idx >= spec.count {
+		return spec.count - 1
+	}
+	return idx
+}
+
 // GetPulse computes operational flow analytics across the caller's visible
 // projects (or one project) over the requested window.
 func (s *Service) GetPulse(ctx context.Context, project, window string) (apitypes.Pulse, error) {
@@ -58,9 +128,11 @@ func (s *Service) GetPulse(ctx context.Context, project, window string) (apitype
 	}
 	now := s.now()
 	since := now.Add(-dur)
+	daily, bucketSpec := makePulseBuckets(winName, since, now)
 
 	var projIDs []domain.ID
 	projSlugs := map[domain.ID]string{}
+	projNames := map[domain.ID]string{}
 	scopeLabel := "all"
 	if project == "" || project == "all" {
 		visible, _, verr := s.visibleProjects(ctx, s.store, p)
@@ -71,6 +143,7 @@ func (s *Service) GetPulse(ctx context.Context, project, window string) (apitype
 			if pr.Status.Alive() {
 				projIDs = append(projIDs, pr.ID)
 				projSlugs[pr.ID] = pr.Slug
+				projNames[pr.ID] = pr.Name
 			}
 		}
 	} else {
@@ -80,16 +153,20 @@ func (s *Service) GetPulse(ctx context.Context, project, window string) (apitype
 		}
 		projIDs = []domain.ID{pr.ID}
 		projSlugs[pr.ID] = pr.Slug
+		projNames[pr.ID] = pr.Name
 		scopeLabel = pr.Slug
 	}
 
 	out := apitypes.Pulse{
-		Window:         winName,
-		Project:        scopeLabel,
-		GeneratedAt:    now,
-		ThrashingCards: []apitypes.ThrashingCard{},
-		ActorScorecard: []apitypes.ActorPulse{},
-		StoryTimelines: []apitypes.StoryTimeline{},
+		Window:            winName,
+		Project:           scopeLabel,
+		GeneratedAt:       now,
+		DailyActivity:     daily,
+		StalledClaimCards: []apitypes.StalledClaimCard{},
+		Projects:          []apitypes.ProjectPulse{},
+		ThrashingCards:    []apitypes.ThrashingCard{},
+		ActorScorecard:    []apitypes.ActorPulse{},
+		StoryTimelines:    []apitypes.StoryTimeline{},
 	}
 	if len(projIDs) == 0 {
 		return out, nil
@@ -119,7 +196,8 @@ func (s *Service) GetPulse(ctx context.Context, project, window string) (apitype
 	}
 
 	// Load recent events in the window across selected projects, paging backwards
-	// from the newest event so long-lived orgs never miss recent activity.
+	// from the newest event. ListEventsBefore returns oldest-first within each
+	// batch, so batch[0] is the oldest event seen so far.
 	evs := make([]domain.Event, 0, 400)
 	before := query.EventPosition{ID: math.MaxInt64}
 	for range 10 {
@@ -137,7 +215,7 @@ func (s *Service) GetPulse(ctx context.Context, project, window string) (apitype
 				evs = append(evs, ev)
 			}
 		}
-		if rem == 0 || len(batch) == 0 || batch[len(batch)-1].CreatedAt().Before(since.Add(-time.Minute)) {
+		if rem == 0 || len(batch) == 0 || batch[0].CreatedAt().Before(since.Add(-time.Minute)) {
 			break
 		}
 		before = positionOf(batch[0])
@@ -145,27 +223,62 @@ func (s *Service) GetPulse(ctx context.Context, project, window string) (apitype
 
 	// Load agents for harness labels.
 	agentHarness := map[domain.ID]string{}
-	if agents, aerr := s.store.ListAgents(ctx, p.OrgID, true); aerr == nil {
-		for _, a := range agents {
-			agentHarness[a.ID] = a.Harness.String()
-		}
+	agents, aerr := s.store.ListAgents(ctx, p.OrgID, true)
+	if aerr != nil {
+		return apitypes.Pulse{}, fmt.Errorf("pulse list agents: %w", aerr)
+	}
+	for _, a := range agents {
+		agentHarness[a.ID] = a.Harness.String()
 	}
 
-	// Live counts & claims.
-	liveClaims, _, _ := s.store.ListLiveClaims(ctx, p.OrgID, projIDs, now, apitypes.MaxPageSize, nil)
+	// Live counts & stalled claims.
+	liveClaims, _, cerr := s.store.ListLiveClaims(ctx, p.OrgID, projIDs, now, apitypes.MaxPageSize, nil)
+	if cerr != nil {
+		return apitypes.Pulse{}, fmt.Errorf("pulse list claims: %w", cerr)
+	}
 	for _, cl := range liveClaims {
-		if now.Sub(cl.ClaimedAt) > 2*time.Hour {
+		held := now.Sub(cl.ClaimedAt)
+		if held > 2*time.Hour {
 			out.StalledClaims++
+			out.StalledClaimCards = append(out.StalledClaimCards, apitypes.StalledClaimCard{
+				Project: projSlugs[cl.ProjectID],
+				Number:  cl.Number,
+				Title:   cl.Title,
+				Holder:  toActor(cl.Actor),
+				Session: cl.Session,
+				Hours:   round1(held.Hours()),
+			})
 		}
 	}
+	slices.SortFunc(out.StalledClaimCards, func(a, b apitypes.StalledClaimCard) int {
+		return cmp.Or(cmp.Compare(b.Hours, a.Hours), cmp.Compare(a.Number, b.Number))
+	})
+	if len(out.StalledClaimCards) > 10 {
+		out.StalledClaimCards = out.StalledClaimCards[:10]
+	}
+
+	projRows := make(map[domain.ID]*apitypes.ProjectPulse, len(projIDs))
+	for _, pid := range projIDs {
+		projRows[pid] = &apitypes.ProjectPulse{Slug: projSlugs[pid], Name: projNames[pid]}
+	}
 	for _, c := range cards {
-		if c.Status.Open() {
+		pr := projRows[c.ProjectID]
+		if c.Status == domain.StatusReady {
 			if c.Kind == domain.KindQuestion {
 				out.OpenQuestions++
+				if pr != nil {
+					pr.AwaitingHuman++
+				}
 			}
 			if c.Kind == domain.KindDecision {
 				out.DecisionsOpen++
+				if pr != nil {
+					pr.AwaitingHuman++
+				}
 			}
+		}
+		if c.Status == domain.StatusWorking && c.Kind != domain.KindStory && pr != nil {
+			pr.Working++
 		}
 	}
 
@@ -183,7 +296,11 @@ func (s *Service) GetPulse(ctx context.Context, project, window string) (apitype
 	getC := func(id domain.ID) *pulseCardStats {
 		st, ok := cStats[id]
 		if !ok {
-			st = &pulseCardStats{}
+			kind := domain.KindTask
+			if c, exists := cardByID[id]; exists {
+				kind = c.Kind
+			}
+			st = &pulseCardStats{kind: kind}
 			cStats[id] = st
 		}
 		return st
@@ -225,10 +342,14 @@ func (s *Service) GetPulse(ctx context.Context, project, window string) (apitype
 			return v
 		}
 		evAt := ev.CreatedAt()
+		bIdx := pulseBucketIndex(bucketSpec, evAt)
 
 		switch ev.Type {
 		case domain.EventCardCreated:
 			cs := getC(ev.Subject.ID)
+			if k, err := domain.ParseCardKind(str("kind")); err == nil {
+				cs.kind = k
+			}
 			cs.lastState = domain.StatusReady
 			if st, err := domain.ParseStatus(str("status")); err == nil {
 				cs.lastState = st
@@ -239,9 +360,15 @@ func (s *Service) GetPulse(ctx context.Context, project, window string) (apitype
 			case "question":
 				getA(ev.Actor).questionsAsked++
 				out.Summary.HumanAttentionEvents++
+				if bIdx >= 0 {
+					out.DailyActivity[bIdx].HumanAsks++
+				}
 			case "decision":
 				if str("status") == "ready" {
 					out.Summary.HumanAttentionEvents++
+					if bIdx >= 0 {
+						out.DailyActivity[bIdx].HumanAsks++
+					}
 				}
 			}
 
@@ -282,6 +409,9 @@ func (s *Service) GetPulse(ctx context.Context, project, window string) (apitype
 			from, _ := domain.ParseStatus(str("from"))
 			to, _ := domain.ParseStatus(str("to"))
 			cs := getC(ev.Subject.ID)
+			if k, err := domain.ParseCardKind(str("kind")); err == nil {
+				cs.kind = k
+			}
 			accumulateStateTime(cs, evAt)
 			if to == domain.StatusWorking && cs.firstWorking == nil {
 				t := evAt
@@ -293,18 +423,32 @@ func (s *Service) GetPulse(ctx context.Context, project, window string) (apitype
 			if from.Terminal() && to.Open() {
 				cs.reopens++
 				out.Summary.ReopenCount++
-				getA(ev.Actor).reopened++
+				if cs.lastCloser != nil {
+					getA(*cs.lastCloser).reopened++
+				}
+			}
+			if to.Terminal() {
+				actor := ev.Actor
+				cs.lastCloser = &actor
 			}
 			if to == domain.StatusDone {
 				t := evAt
 				cs.doneAt = &t
 				out.Summary.CardsCompleted++
-				if str("kind") == "story" {
+				if bIdx >= 0 {
+					out.DailyActivity[bIdx].Completed++
+				}
+				if cs.kind == domain.KindStory {
 					out.Summary.StoriesCompleted++
+				}
+				if ev.ProjectID != nil {
+					if pr := projRows[*ev.ProjectID]; pr != nil {
+						pr.Completed++
+					}
 				}
 				as := getA(ev.Actor)
 				as.completed++
-				if c, ok := cardByID[ev.Subject.ID]; ok {
+				if c, ok := cardByID[ev.Subject.ID]; ok && c.Kind == domain.KindTask {
 					start := c.CreatedAt
 					if cs.firstWorking != nil {
 						start = *cs.firstWorking
@@ -321,10 +465,13 @@ func (s *Service) GetPulse(ctx context.Context, project, window string) (apitype
 		}
 	}
 
-	// Close open intervals up to now and accumulate flow shares.
+	// Close open intervals up to now and accumulate flow shares across non-story cards.
 	for _, cs := range cStats {
 		if cs.hasState && cs.lastState.Open() {
 			accumulateStateTime(cs, now)
+		}
+		if cs.kind == domain.KindStory {
+			continue
 		}
 		sumActive += cs.activeHours
 		sumWait += cs.waitingHours
@@ -334,16 +481,24 @@ func (s *Service) GetPulse(ctx context.Context, project, window string) (apitype
 		}
 	}
 
-	// Also count done cards/questions from card rows whose events fell outside the page cap.
+	// Also count done cards from card rows whose events fell outside the page cap.
 	if out.Summary.CardsCompleted == 0 {
 		for _, c := range cards {
 			if c.Status == domain.StatusDone && c.ClosedAt != nil && !c.ClosedAt.Before(since) {
 				out.Summary.CardsCompleted++
+				if bIdx := pulseBucketIndex(bucketSpec, *c.ClosedAt); bIdx >= 0 {
+					out.DailyActivity[bIdx].Completed++
+				}
 				if c.Kind == domain.KindStory {
 					out.Summary.StoriesCompleted++
 				}
-				if h := c.ClosedAt.Sub(c.CreatedAt).Hours(); h >= 0 {
-					cycleHours = append(cycleHours, h)
+				if pr := projRows[c.ProjectID]; pr != nil {
+					pr.Completed++
+				}
+				if c.Kind == domain.KindTask {
+					if h := c.ClosedAt.Sub(c.CreatedAt).Hours(); h >= 0 {
+						cycleHours = append(cycleHours, h)
+					}
 				}
 			}
 		}
@@ -381,6 +536,9 @@ func (s *Service) GetPulse(ctx context.Context, project, window string) (apitype
 		if !ok {
 			continue
 		}
+		if pr := projRows[c.ProjectID]; pr != nil {
+			pr.Thrashing++
+		}
 		var reasons []string
 		if cs.reopens > 0 {
 			reasons = append(reasons, fmt.Sprintf("%d reopen(s)", cs.reopens))
@@ -415,6 +573,16 @@ func (s *Service) GetPulse(ctx context.Context, project, window string) (apitype
 	for i := 0; i < len(thrash) && i < 10; i++ {
 		out.ThrashingCards = append(out.ThrashingCards, thrash[i].card)
 	}
+
+	// Project breakdown rows sorted by attention load descending.
+	for _, pid := range projIDs {
+		out.Projects = append(out.Projects, *projRows[pid])
+	}
+	slices.SortFunc(out.Projects, func(a, b apitypes.ProjectPulse) int {
+		loadA := a.AwaitingHuman + a.Thrashing + a.Working
+		loadB := b.AwaitingHuman + b.Thrashing + b.Working
+		return cmp.Or(cmp.Compare(loadB, loadA), cmp.Compare(a.Slug, b.Slug))
+	})
 
 	// Actor scorecard.
 	for _, as := range aStats {
@@ -464,6 +632,8 @@ func (s *Service) GetPulse(ctx context.Context, project, window string) (apitype
 		var readyH, workH, waitH, verifyH float64
 		hasVerify := false
 		verifyState := ""
+		doneChildren := 0
+		totalChildren := 0
 		for _, ch := range childrenByStory[st.ID] {
 			if ch.Verify {
 				hasVerify = true
@@ -472,6 +642,10 @@ func (s *Service) GetPulse(ctx context.Context, project, window string) (apitype
 					verifyH += cs.activeHours + cs.waitingHours
 				}
 				continue
+			}
+			totalChildren++
+			if ch.Status == domain.StatusDone {
+				doneChildren++
 			}
 			if cs, ok := cStats[ch.ID]; ok {
 				readyH += cs.waitingHours
@@ -493,16 +667,18 @@ func (s *Service) GetPulse(ctx context.Context, project, window string) (apitype
 		}
 		segs := buildTimelineSegments(readyH, workH, waitH, verifyH, st.Status == domain.StatusDone)
 		out.StoryTimelines = append(out.StoryTimelines, apitypes.StoryTimeline{
-			Project:     projSlugs[st.ProjectID],
-			Number:      st.Number,
-			Title:       st.Title,
-			Status:      st.Status.String(),
-			StartedAt:   st.CreatedAt,
-			EndedAt:     end,
-			TotalHours:  round1(totalHrs),
-			Segments:    segs,
-			HasVerify:   hasVerify,
-			VerifyState: verifyState,
+			Project:       projSlugs[st.ProjectID],
+			Number:        st.Number,
+			Title:         st.Title,
+			Status:        st.Status.String(),
+			StartedAt:     st.CreatedAt,
+			EndedAt:       end,
+			TotalHours:    round1(totalHrs),
+			DoneChildren:  doneChildren,
+			TotalChildren: totalChildren,
+			Segments:      segs,
+			HasVerify:     hasVerify,
+			VerifyState:   verifyState,
 		})
 	}
 
@@ -519,8 +695,14 @@ func accumulateStateTime(cs *pulseCardStats, until time.Time) {
 		cs.activeHours += hrs
 	case domain.StatusWaiting:
 		cs.blockedHours += hrs
-	case domain.StatusReady, domain.StatusBacklog:
-		cs.waitingHours += hrs
+	case domain.StatusReady:
+		if cs.kind == domain.KindQuestion || cs.kind == domain.KindDecision {
+			cs.blockedHours += hrs
+		} else {
+			cs.waitingHours += hrs
+		}
+	case domain.StatusBacklog:
+		// Parked backlog cards are excluded from flow-time shares.
 	}
 }
 

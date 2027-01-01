@@ -315,7 +315,7 @@ func (s *Service) deliverWebhook(ctx context.Context, w domain.Webhook, nc notif
 	}
 	client := s.outboundClient
 	if client == nil {
-		client = outboundHTTPClient(10*time.Second, s.allowInsecureWebhooks)
+		client = outboundHTTPClient(s.allowInsecureWebhooks)
 	}
 	resp, err := client.Do(req)
 	if err != nil {

@@ -9,7 +9,6 @@ import (
 	"io"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/bonfirecraft/lorvik/internal/apitypes"
 	"github.com/bonfirecraft/lorvik/internal/domain"
@@ -172,7 +171,7 @@ func (s *Service) dispatchPush(ctx context.Context, ev domain.Event, nc notifica
 	})
 	client := s.outboundClient
 	if client == nil {
-		client = outboundHTTPClient(10*time.Second, s.allowInsecureWebhooks)
+		client = outboundHTTPClient(s.allowInsecureWebhooks)
 	}
 	checkedUser := map[domain.ID]bool{}
 	for _, sub := range subs {
