@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useAction, useCanSubmit } from '../../composables/useAction'
 import { useEventRefresh } from '../../composables/useEventRefresh'
 import { useHistoryList } from '../../composables/useHistoryList'
 import { api } from '../../lib/api'
+import { commentSummaryLine, shouldCollapseComment } from '../../lib/commentCollapse'
 import { canIn } from '../../lib/roles'
 import { sendOnModEnter } from '../../lib/sendKey'
 import type { Comment } from '../../lib/types'
@@ -18,6 +19,8 @@ import MarkdownHint from '../MarkdownHint.vue'
 const props = defineProps<{ slug: string; number: number }>()
 
 const text = ref('')
+const expandedIds = ref<Set<string>>(new Set())
+const expandAll = ref(false)
 const { busy, error, run } = useAction()
 const canSubmit = useCanSubmit(busy, text)
 const list = useHistoryList(
@@ -25,6 +28,25 @@ const list = useHistoryList(
   (c: Comment) => c.id,
 )
 const { items, loading, error: loadError, olderFailed, hasOlder, loadOlder } = list
+
+const collapsibleCount = computed(() => items.value.filter((c, i) => shouldCollapseComment(c.body, i)).length)
+
+function isCollapsed(c: Comment, index: number): boolean {
+  if (!shouldCollapseComment(c.body, index)) return false
+  return !expandAll.value && !expandedIds.value.has(c.id)
+}
+
+function toggleComment(id: string): void {
+  const next = new Set(expandedIds.value)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  expandedIds.value = next
+}
+
+function toggleAll(): void {
+  expandAll.value = !expandAll.value
+  if (!expandAll.value) expandedIds.value = new Set()
+}
 
 function load(): Promise<void> {
   return list.refresh()
@@ -56,6 +78,8 @@ onMounted(load)
 watch(
   () => [props.slug, props.number],
   () => {
+    expandedIds.value = new Set()
+    expandAll.value = false
     list.reset()
     void load()
   },
@@ -64,7 +88,12 @@ watch(
 
 <template>
   <section>
-    <h2 class="h2">Comments</h2>
+    <div class="mb-2 flex items-center justify-between gap-2">
+      <h2 class="h2 mb-0">Comments</h2>
+      <button v-if="collapsibleCount > 0" type="button" class="btn-link" @click="toggleAll">
+        {{ expandAll ? 'Collapse older' : `Expand older (${collapsibleCount})` }}
+      </button>
+    </div>
     <div class="space-y-2">
       <form v-if="canIn(slug, 'member')" class="space-y-2 pb-2" @submit.prevent="post">
         <label class="label" :for="`comment-${number}`">Add a comment</label>
@@ -75,12 +104,22 @@ watch(
       <ErrorBanner :error="error" />
       <ErrorBanner v-if="!olderFailed" :error="loadError" :retry="load" />
       <div v-if="items.length" class="list">
-        <div v-for="h in items" :key="h.id" class="py-3">
-          <p class="mb-1 flex gap-3 text-xs">
+        <div v-for="(h, i) in items" :key="h.id" class="py-3">
+          <div class="mb-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
             <span class="font-medium"><ActorName :who="h.actor" /></span>
             <TimeAgo class="text-muted" :at="h.created_at" />
-          </p>
-          <NoteBody :text="h.body" :project="slug" />
+            <button
+              v-if="shouldCollapseComment(h.body, i)"
+              type="button"
+              class="btn-link ml-auto text-xs"
+              :aria-expanded="!isCollapsed(h, i)"
+              @click="toggleComment(h.id)"
+            >
+              {{ isCollapsed(h, i) ? 'Show' : 'Hide' }}
+            </button>
+          </div>
+          <p v-if="isCollapsed(h, i)" class="truncate text-sm text-muted">{{ commentSummaryLine(h.body) }}</p>
+          <NoteBody v-else :text="h.body" :project="slug" />
         </div>
       </div>
       <LoadMore :has-more="hasOlder" :loading="loading" @load="loadOlder()" />

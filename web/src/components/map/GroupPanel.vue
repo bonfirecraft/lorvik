@@ -12,6 +12,7 @@ import StatusBadge from '../StatusBadge.vue'
 import IconLayers from '~icons/lucide/layers'
 import IconList from '~icons/lucide/list'
 import IconMaximize from '~icons/lucide/maximize-2'
+import IconShieldCheck from '~icons/lucide/shield-check'
 import IconX from '~icons/lucide/x'
 
 const props = defineProps<{
@@ -53,7 +54,20 @@ const title = computed(() => groupLabel(props.group))
       <LoadState class="p-3" :loading="list.loading.value && !list.items.value.length" :empty="!list.loading.value && !list.error.value && !list.items.value.length" empty-text="No cards in the statuses shown." />
       <ul v-if="list.items.value.length" class="divide-y divide-line">
         <li v-for="c in list.items.value" :key="c.number">
-          <CardLink :slug="slug" :number="c.number" class="block px-3 py-2 hover:bg-sunken" @open="emit('card', c.number)">
+          <CardLink
+            v-if="c.verify"
+            :slug="slug"
+            :number="c.number"
+            class="flex items-center gap-2 bg-sunken/60 px-3 py-1.5 text-xs hover:bg-sunken"
+            :title="`Verification gate #${c.number}: ${c.title}`"
+            @open="emit('card', c.number)"
+          >
+            <IconShieldCheck class="h-3.5 w-3.5 shrink-0 text-muted" aria-hidden="true" />
+            <span class="ident shrink-0 text-muted">gate #{{ c.number }}</span>
+            <span class="min-w-0 flex-1 truncate text-muted">{{ c.title }}</span>
+            <StatusBadge :status="stateWord(c.kind, c.status, c.drop_reason, c.decision)" class="shrink-0 text-xs" />
+          </CardLink>
+          <CardLink v-else :slug="slug" :number="c.number" class="block px-3 py-2 hover:bg-sunken" @open="emit('card', c.number)">
             <span class="flex items-center gap-2 text-xs text-muted">
               <span class="ident">#{{ c.number }}</span>
               <StatusBadge :status="stateWord(c.kind, c.status, c.drop_reason, c.decision)" class="text-xs" />

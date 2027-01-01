@@ -161,6 +161,12 @@ export function describeEvent(e: LorvikEvent, name: (id: string) => string, here
       return `unlinked ${identity(p)} from their account`
     case 'user.deleted':
       return 'deleted their account'
+    case 'webhook.created':
+      return `created webhook${quote(title)}`
+    case 'webhook.updated':
+      return `updated webhook${quote(title)}`
+    case 'webhook.deleted':
+      return `deleted webhook${quote(title)}`
     case 'identity.signin_failed':
       return 'had a wrong password entered for their login'
     case 'identity.signin_refused':

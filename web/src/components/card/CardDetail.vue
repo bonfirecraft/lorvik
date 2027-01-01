@@ -6,10 +6,12 @@ import KindBadge from '../KindBadge.vue'
 import AnswerForm from './AnswerForm.vue'
 import BehalfNote from './BehalfNote.vue'
 import CardBody from './CardBody.vue'
+import CardAttachments from './CardAttachments.vue'
 import CardEditForm from './CardEditForm.vue'
 import CardComments from './CardComments.vue'
 import CardHistory from './CardHistory.vue'
-import CardRef from './CardRef.vue'
+import DecisionClauseReview from './DecisionClauseReview.vue'
+import GitChips from './GitChips.vue'
 import ErrorBanner from '../ErrorBanner.vue'
 import ForPersonBadge from '../ForPersonBadge.vue'
 import ForPersonClear from './ForPersonClear.vue'
@@ -33,18 +35,77 @@ import { canHumanIn, canIn } from '../../lib/roles'
 import { decisionWord } from '../../lib/cards'
 import IconCornerLeftUp from '~icons/lucide/corner-left-up'
 import IconGitBranch from '~icons/lucide/git-branch'
+import IconLink from '~icons/lucide/link-2'
 import IconList from '~icons/lucide/list'
 import IconPencil from '~icons/lucide/pencil'
-import type { Card, CardLink } from '../../lib/types'
+import IconX from '~icons/lucide/x'
+import type { Card, CardLink, LinkKind } from '../../lib/types'
 
 const props = defineProps<{ slug: string; number: string }>()
 const emit = defineEmits<{ moved: [slug: string] }>()
 
 const card = ref<Card | null>(null)
 const editing = ref(false)
+const linking = ref(false)
+const linkKind = ref<LinkKind>('relates')
+const linkTo = ref('')
+const linkProject = ref('')
 const error = ref<unknown>(null)
 const storyTitle = ref('')
+const pickedChoice = ref<{ choice: string; seq: number } | null>(null)
+const flagToggle = ref<{ id: string; seq: number } | null>(null)
+const pageHtml = ref('')
+let pickSeq = 0
+let flagSeq = 0
 const { busy: claimBusy, error: claimError, run: runClaim } = useAction()
+const { busy: linkBusy, error: linkError, run: runLink } = useAction()
+
+const availableLinkKinds = computed<LinkKind[]>(() => {
+  const base: LinkKind[] = ['blocks', 'fixes', 'relates', 'duplicates', 'supersedes']
+  return card.value?.kind === 'decision' ? [...base, 'applies'] : base
+})
+const CROSS_PROJECT_LINK_KINDS = new Set<LinkKind>(['blocks', 'relates', 'applies', 'fixes'])
+
+async function addCardLink(): Promise<void> {
+  const c = card.value
+  const target = Number(linkTo.value)
+  if (!c || !Number.isInteger(target) || target < 1) return
+  const proj = linkProject.value.trim()
+  const sendProj = proj && proj !== props.slug && CROSS_PROJECT_LINK_KINDS.has(linkKind.value) ? proj : undefined
+  const ok = await runLink(async () => {
+    await api.linkCards(props.slug, c.number, {
+      kind: linkKind.value,
+      to: target,
+      ...(sendProj ? { project: sendProj } : {}),
+    })
+  })
+  if (!ok) return
+  linkTo.value = ''
+  linkProject.value = ''
+  linking.value = false
+  await load()
+}
+
+async function unlinkCard(l: CardLink): Promise<void> {
+  const c = card.value
+  if (!c || l.kind === 'supersedes') return
+  const ok = await runLink(async () => {
+    if (l.direction === 'out') {
+      await api.unlinkCards(props.slug, c.number, l.kind, l.number, l.project)
+    } else {
+      await api.unlinkCards(l.project ?? props.slug, l.number, l.kind, c.number, l.project ? props.slug : undefined)
+    }
+  })
+  if (ok) await load()
+}
+
+function onPickChoice(choice: string): void {
+  pickedChoice.value = { choice, seq: ++pickSeq }
+}
+
+function onToggleFlag(id: string): void {
+  flagToggle.value = { id, seq: ++flagSeq }
+}
 
 const num = computed(() => Number(props.number))
 const unanswered = computed(() => card.value?.kind === 'question' && !card.value.question?.answer)
@@ -148,12 +209,25 @@ function markSeen(): void {
 // Open blockers and blocking links share one "Blocked by" list; every other
 // relation gets one heading over its cards.
 const blockers = computed(() => {
+  const incomingBlocks = new Map<string, CardLink>()
+  for (const l of card.value?.links ?? []) {
+    if (l.kind === 'blocks' && l.direction === 'in') {
+      incomingBlocks.set(`${l.project ?? card.value?.project}/${l.number}`, l)
+    }
+  }
   const open = card.value?.blocked_by ?? []
   const seen = new Set(open.map((b) => `${card.value?.project}/${b.number}`))
   const linked = (card.value?.links ?? [])
     .filter((l) => l.kind === 'blocks' && l.direction === 'in' && !seen.has(`${l.project ?? card.value?.project}/${l.number}`))
-    .map((l) => ({ number: l.number, title: l.title, status: l.status, project: l.project }))
-  return [...open.map((b) => ({ ...b, project: undefined as string | undefined })), ...linked]
+    .map((l) => ({ number: l.number, title: l.title, status: l.status, project: l.project, link: l as CardLink | undefined }))
+  return [
+    ...open.map((b) => ({
+      ...b,
+      project: undefined as string | undefined,
+      link: incomingBlocks.get(`${card.value?.project}/${b.number}`),
+    })),
+    ...linked,
+  ]
 })
 
 const linkGroups = computed(() => {
@@ -177,6 +251,8 @@ function linkLabel(l: CardLink): string {
       return out ? 'supersedes' : 'superseded by'
     case 'applies':
       return out ? 'applies to' : 'applied by'
+    case 'fixes':
+      return out ? 'fixes' : 'fixed by'
     default:
       return 'relates to'
   }
@@ -196,6 +272,12 @@ watch([() => props.slug, () => props.number, () => route.query[BARE_FLAG] === '1
   card.value = null
   storyTitle.value = ''
   editing.value = false
+  linking.value = false
+  linkTo.value = ''
+  linkProject.value = ''
+  pickedChoice.value = null
+  flagToggle.value = null
+  pageHtml.value = ''
   void load()
 })
 </script>
@@ -222,6 +304,7 @@ watch([() => props.slug, () => props.number, () => route.query[BARE_FLAG] === '1
             <span v-if="card.drop_reason" class="badge badge-st-dropped">{{ card.drop_reason }}</span>
           </template>
           <KindBadge v-if="card.kind !== 'task'" :kind="card.kind" />
+          <span v-if="card.verify" class="badge">verify gate</span>
           <ForPersonBadge v-if="card.for_person" />
           <PriorityBadge v-if="card.priority !== 'normal'" :priority="card.priority" />
         </div>
@@ -273,25 +356,33 @@ watch([() => props.slug, () => props.number, () => route.query[BARE_FLAG] === '1
           >
           <span v-if="card.lane" class="inline-flex items-center gap-1.5" title="Lane"><IconList class="h-3.5 w-3.5" /><code class="font-mono text-fg">{{ card.lane }}</code></span>
           <button v-if="canEdit && !editing" type="button" class="btn-link" @click="editing = true">
-            <IconPencil />{{ card.branch || card.lane ? 'Edit branch and lane' : 'Set branch or lane' }}
+            <IconPencil />{{ card.branch || card.lane ? 'Edit branch, lane & Git links' : 'Set branch, lane or Git links' }}
           </button>
           <span>created <TimeAgo :at="card.created_at" /> by <ActorName :who="card.created_by" /></span>
           <span :title="`version ${card.version}`">last activity <TimeAgo :at="lastActivity" /></span>
         </div>
         <CardEditForm v-if="editing" :card="card" @changed="load" @close="editing = false" />
+        <GitChips :slug="slug" :git="card.git" :overlaps="card.file_overlaps" />
       </header>
 
       <TransitionBar :card="card" @changed="load" />
 
-      <StoryBody v-if="isStory" :card="card">
-        <CardBody v-if="card.page_bytes" :card="card" />
+      <StoryBody v-if="isStory" :card="card" @changed="load">
+        <CardBody v-if="card.page_bytes" :card="card" @pick-choice="onPickChoice" @toggle-flag="onToggleFlag" @page-loaded="pageHtml = $event" />
       </StoryBody>
-      <CardBody v-if="!isStory || !card.page_bytes" :card="card" />
+      <CardBody v-if="!isStory || !card.page_bytes" :card="card" @pick-choice="onPickChoice" @toggle-flag="onToggleFlag" @page-loaded="pageHtml = $event" />
+      <DecisionClauseReview
+        v-if="isDecision && card.status === 'ready' && canAnswer"
+        :card="card"
+        :page-html="pageHtml"
+        :external-toggle="flagToggle"
+        @changed="load"
+      />
 
       <CardHistory :slug="slug" :number="card.number" :version="card.version" />
 
       <ForPersonClear v-if="unanswered && card.for_person && canAnswer" :card="card" @changed="load" />
-      <AnswerForm v-if="unanswered && canAnswer" :card="card" @changed="load" />
+      <AnswerForm v-if="unanswered && canAnswer" :card="card" :picked="pickedChoice" @changed="load" />
       <p v-else-if="unanswered" class="state">Waiting for a reviewer to answer this question.</p>
       <BehalfNote v-else-if="card.behalf" :card="card" :behalf="card.behalf" :can-answer="canAnswer" @changed="load" />
       <RelayedAnswer v-else-if="card.relayed" :card="card" :can-answer="canAnswer" @changed="load" />
@@ -306,26 +397,85 @@ watch([() => props.slug, () => props.number, () => route.query[BARE_FLAG] === '1
         </div>
       </section>
 
-      <section v-if="blockers.length">
-        <h2 class="h2">Blocked by</h2>
-        <ul class="space-y-1">
-          <CardRef v-for="b in blockers" :key="`${b.project ?? slug}/${b.number}`" :slug="b.project ?? slug" :number="b.number" :title="b.title" :status="b.status" />
-        </ul>
+      <section v-if="canEdit || blockers.length || linkGroups.length" class="space-y-4">
+        <div v-if="canEdit" class="space-y-2">
+          <div class="flex items-center gap-2">
+            <button type="button" class="btn-link" @click="linking = !linking">
+              <IconLink />{{ linking ? 'Cancel linking' : 'Link card' }}
+            </button>
+          </div>
+          <form v-if="linking" class="flex flex-wrap items-center gap-2 bg-sunken p-3" @submit.prevent="addCardLink">
+            <select v-model="linkKind" class="field field-auto" aria-label="Link relation" :disabled="linkBusy">
+              <option v-for="k in availableLinkKinds" :key="k" :value="k">{{ k }}</option>
+            </select>
+            <input
+              v-model="linkTo"
+              type="number"
+              min="1"
+              class="field w-28 font-mono"
+              placeholder="#number"
+              aria-label="Target card number"
+              required
+              :disabled="linkBusy"
+            />
+            <input
+              v-if="CROSS_PROJECT_LINK_KINDS.has(linkKind)"
+              v-model="linkProject"
+              type="text"
+              class="field w-32 font-mono"
+              placeholder="project (opt)"
+              aria-label="Target project slug (optional)"
+              :disabled="linkBusy"
+            />
+            <button type="submit" class="btn btn-primary" :disabled="linkBusy || !linkTo">Add link</button>
+          </form>
+          <ErrorBanner :error="linkError" />
+        </div>
+
+        <section v-if="blockers.length">
+          <h2 class="h2">Blocked by</h2>
+          <ul class="space-y-1">
+            <li v-for="b in blockers" :key="`${b.project ?? slug}/${b.number}`" class="flex flex-wrap items-center gap-2">
+              <router-link class="lnk" :to="{ name: 'card', params: { slug: b.project ?? slug, number: b.number } }"><span class="ident">#{{ b.number }}</span> {{ b.title }}</router-link>
+              <StatusBadge :status="b.status" />
+              <button
+                v-if="canEdit && b.link"
+                type="button"
+                class="btn btn-quiet btn-icon h-6 w-6"
+                :disabled="linkBusy"
+                :aria-label="`Remove link to #${b.number}`"
+                title="Remove link"
+                @click="unlinkCard(b.link)"
+              >
+                <IconX class="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </li>
+          </ul>
+        </section>
+
+        <section v-for="g in linkGroups" :key="g.label">
+          <h2 class="h2">{{ g.label }}</h2>
+          <ul class="space-y-1">
+            <li v-for="l in g.links" :key="`${l.kind}${l.direction}${l.project ?? slug}${l.number}`" class="flex flex-wrap items-center gap-2">
+              <router-link class="lnk" :to="{ name: 'card', params: { slug: l.project ?? slug, number: l.number } }"><span class="ident">#{{ l.number }}</span> {{ l.title }}</router-link>
+              <StatusBadge :status="l.status" />
+              <button
+                v-if="canEdit && l.kind !== 'supersedes'"
+                type="button"
+                class="btn btn-quiet btn-icon h-6 w-6"
+                :disabled="linkBusy"
+                :aria-label="`Remove ${l.kind} link to #${l.number}`"
+                title="Remove link"
+                @click="unlinkCard(l)"
+              >
+                <IconX class="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </li>
+          </ul>
+        </section>
       </section>
 
-      <section v-for="g in linkGroups" :key="g.label">
-        <h2 class="h2">{{ g.label }}</h2>
-        <ul class="space-y-1">
-          <CardRef
-            v-for="l in g.links"
-            :key="`${l.kind}${l.direction}${l.number}`"
-            :slug="l.project ?? slug"
-            :number="l.number"
-            :title="l.title"
-            :status="l.status"
-          />
-        </ul>
-      </section>
+      <CardAttachments :slug="slug" :number="card.number" :attachments="card.attachments" @changed="load" />
 
       <CardComments :slug="slug" :number="card.number" />
 

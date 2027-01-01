@@ -887,6 +887,11 @@ func TestAgentSessionGrantEndAndInstructions(t *testing.T) {
 
 func TestLockOrgOwnersLocksTheActiveOwnersSoASecondLeaveWaits(t *testing.T) {
 	e := newEnv(t)
+	if e.st.sqlite != nil {
+		// SQLite serializes writers at transaction start, before this test's
+		// PostgreSQL row-lock inspection points are reachable.
+		t.Skip("requires PostgreSQL row-lock inspection")
+	}
 	ctx := t.Context()
 	person := func(login string, role domain.Role, status domain.RecordStatus) domain.ActorRef {
 		t.Helper()

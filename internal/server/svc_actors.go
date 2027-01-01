@@ -86,7 +86,7 @@ func (s *Service) UpdateMe(ctx context.Context, in apitypes.UpdateUser) (apitype
 	// The user is loaded and locked in each attempt, and only the requested
 	// fields change, so a retry never writes back what another request changed.
 	var updated domain.User
-	err = s.store.WithTx(ctx, func(tx Store) error {
+	err = s.withTx(ctx, func(tx Store) error {
 		u, err := tx.LockUser(ctx, p.Actor.ID)
 		if err != nil {
 			return fmt.Errorf("load user: %w", err)
@@ -362,7 +362,7 @@ func (s *Service) PutMember(ctx context.Context, target domain.ActorRef, in apit
 		return apitypes.Membership{}, err
 	}
 	var out domain.Membership
-	err = s.store.WithTx(ctx, func(tx Store) error {
+	err = s.withTx(ctx, func(tx Store) error {
 		now := s.now()
 		// Owners before the member, in the order deleting an account takes them.
 		var owners []domain.Membership
@@ -434,7 +434,7 @@ func (s *Service) RemoveMember(ctx context.Context, target domain.ActorRef) erro
 	if target == p.Actor {
 		return withHint(fmt.Errorf("%w: you cannot remove yourself", domain.ErrForbidden), "ask another admin or owner")
 	}
-	return s.store.WithTx(ctx, func(tx Store) error {
+	return s.withTx(ctx, func(tx Store) error {
 		m, err := tx.LockMembership(ctx, p.OrgID, target)
 		if err != nil {
 			return fmt.Errorf("membership: %w", err)

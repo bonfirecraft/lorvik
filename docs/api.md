@@ -76,7 +76,7 @@ In a project an agent holds its project row's rights, its org rights where the o
 | POST | /members/invite | Invite | Membership (pending, `granted_by` the caller, open for 14 days and withdrawn with its sender's place in the org); 422 unknown GitHub login, 409 already a member | member manage; cannot grant above own role |
 | DELETE | /members/{kind}/{id} | | 204; revokes the member's tokens and clears their assignment on open cards they can no longer be assigned | member manage |
 | GET | /projects | limit, cursor | ProjectList: the projects visible to the caller, with role; the global project first | read |
-| POST | /projects | CreateProject | Project | project manage |
+| POST | /projects | CreateProject | Project | project manage (org admin, or an agent owned by an org admin whose join settings are not `ask`; automatically binds a creating agent with `work, ready`) |
 | GET | /projects/{slug} | | Project with counts; for an agent whose chat holds a live grant there, `chat_grant` (`rights`, `ends_at`, `instructions`) | read |
 | PATCH | /projects/{slug} | UpdateProject (`agent_join`: `ask` makes every agent ask in, whatever its owner's settings; `follow` leaves it to them). Two edits at the same moment apply one after the other, each to what the first wrote, so neither undoes the other's field | Project | project manage |
 | PUT | /projects/{slug}/agent-join | PutAgentJoin (`follow`, `allow` or `ask`): your own rule for your agents joining this project | Project with `my_agent_join`, also on GET /projects/{slug} | users who see the project |
@@ -249,3 +249,22 @@ Sorts run ascending and break ties by number in the same direction, so `sort=pri
 Example: `GET /projects/lorvik/cards?status=ready&assignee=none&priority=high,urgent&created_after=2026-10-16T00:00:00Z&sort=created&desc=true`.
 
 `GET /notes` takes `created_after`, `created_before`, `updated_after`, `updated_before` (same semantics) and `author` (actor id or `me`: the creator of a note). Its order is unchanged.
+
+
+## v0.2 Routes (Attachments, Notifications, Pulse)
+
+| Method | Path | Body / params | Returns | Needs |
+|---|---|---|---|---|
+| POST | /projects/{slug}/cards/{number}/attachments | CreateAttachment (`file_name`, `data_base64`; max 5 MiB PNG/JPEG/WebP/GIF, 8 MiB request body) | Attachment (201) | card write |
+| GET | /projects/{slug}/cards/{number}/attachments/{id} | | Raw image bytes (`X-Content-Type-Options: nosniff`, `Content-Disposition: attachment`) | read |
+| DELETE | /projects/{slug}/cards/{number}/attachments/{id} | | 204 | card edit |
+| GET | /webhooks | | WebhookList | org manage (admin, users only) |
+| POST | /webhooks | CreateWebhook | Webhook (201) | org manage (admin, users only) |
+| PATCH | /webhooks/{id} | UpdateWebhook | Webhook | org manage (admin, users only) |
+| DELETE | /webhooks/{id} | | 204 | org manage (admin, users only) |
+| POST | /webhooks/{id}/test | | WebhookTestResult | org manage (admin, users only) |
+| GET | /push/vapid-public-key | | VAPIDPublicKey | read |
+| GET | /push/subscriptions | | PushSubscriptionList | read (users only) |
+| POST | /push/subscriptions | CreatePushSubscription | PushSubscription (201) | write (users only) |
+| DELETE | /push/subscriptions/{id} | | 204 | write (users only) |
+| GET | /pulse | `project` (`all` or slug), `window` (`24h`, `7d`, `30d`, `90d`) | Pulse | read |

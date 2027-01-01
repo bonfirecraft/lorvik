@@ -36,12 +36,12 @@ function go(to: RouteLocationRaw): void {
   void router.push(to)
 }
 
-// Board, Stories and Decisions keep the list and open a card in the panel
+// Board, Map, Stories and Decisions keep the view and open a card in the panel
 // over it (dashboard.md 2.2); any other page goes to the card's own page.
 function openCard(slug: string, n: number): void {
   const name = route.name
-  if (name === 'board' || name === 'stories' || name === 'decisions') {
-    const page = name === 'board' ? String(route.params.slug) : undefined
+  if (name === 'board' || name === 'map' || name === 'stories' || name === 'decisions' || name === 'pulse') {
+    const page = name === 'board' || name === 'map' ? String(route.params.slug) : undefined
     go({ query: panelQuery(route.query, slug, n, page) })
     return
   }

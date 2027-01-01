@@ -317,6 +317,12 @@ func eventSentence(e apitypes.Event, name cmdutil.NameFunc) string {
 		return fmt.Sprintf("%s unlinked %s from their account", by, identityWords(p))
 	case "user.deleted":
 		return fmt.Sprintf("%s deleted their account", by)
+	case "webhook.created":
+		return fmt.Sprintf("%s created webhook %q", by, title)
+	case "webhook.updated":
+		return fmt.Sprintf("%s updated webhook %q", by, title)
+	case "webhook.deleted":
+		return fmt.Sprintf("%s deleted webhook %q", by, title)
 	case "identity.signin_failed":
 		return fmt.Sprintf("a wrong password was entered for %s's login", by)
 	case "identity.signin_refused":

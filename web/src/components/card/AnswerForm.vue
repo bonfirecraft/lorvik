@@ -1,19 +1,34 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import { useAction, useCanSubmit } from '../../composables/useAction'
 import { ApiError, api } from '../../lib/api'
+import { matchChoice } from '../../lib/pageFrame'
 import { sendOnModEnter } from '../../lib/sendKey'
 import ErrorBanner from '../ErrorBanner.vue'
 import type { Card } from '../../lib/types'
 import MarkdownHint from '../MarkdownHint.vue'
 
-const props = defineProps<{ card: Card }>()
+const props = defineProps<{ card: Card; picked?: { choice: string; seq: number } | null }>()
 const emit = defineEmits<{ changed: [] }>()
 
+const rootEl = ref<HTMLElement | null>(null)
+const textareaEl = ref<HTMLTextAreaElement | null>(null)
 const text = ref('')
 const decide = ref(false)
 const { busy, error, run } = useAction()
 const canSubmit = useCanSubmit(busy, text)
+
+watch(
+  () => props.picked?.seq,
+  () => {
+    if (!props.picked) return
+    text.value = matchChoice(props.picked.choice, props.card.question?.choices)
+    void nextTick(() => {
+      rootEl.value?.scrollIntoView({ block: 'nearest' })
+      textareaEl.value?.focus()
+    })
+  },
+)
 
 async function submit(answer: string): Promise<void> {
   await run(
@@ -34,14 +49,25 @@ const onKeydown = sendOnModEnter(() => canSubmit.value, () => void submit(text.v
 </script>
 
 <template>
-  <div class="space-y-2 border-t-2 border-fg pt-3">
+  <div ref="rootEl" class="space-y-2 border-t-2 border-fg pt-3">
     <h2 class="h2">Answer this question</h2>
     <div v-if="card.question?.choices?.length" class="flex flex-wrap gap-x-2 gap-y-1.5">
-      <button v-for="c in card.question.choices" :key="c" type="button" class="btn" :disabled="busy" @click="submit(c)">{{ c }}</button>
+      <button
+        v-for="c in card.question.choices"
+        :key="c"
+        type="button"
+        class="btn"
+        :class="text.trim() === c ? 'btn-primary' : ''"
+        :aria-pressed="text.trim() === c"
+        :disabled="busy"
+        @click="submit(c)"
+      >
+        {{ c }}
+      </button>
     </div>
     <form class="space-y-1.5" @submit.prevent="submit(text.trim())">
       <label class="label" for="ans">{{ card.question?.choices?.length ? 'Or write your own' : 'Answer' }}</label>
-      <textarea id="ans" v-model="text" class="field" rows="3" aria-describedby="ans-hint" @keydown="onKeydown"></textarea>
+      <textarea id="ans" ref="textareaEl" v-model="text" class="field" rows="3" aria-describedby="ans-hint" @keydown="onKeydown"></textarea>
       <MarkdownHint id="ans-hint">Ctrl+Enter sends.</MarkdownHint>
       <label class="flex items-center gap-2 text-sm">
         <input v-model="decide" type="checkbox" /> Record as decision

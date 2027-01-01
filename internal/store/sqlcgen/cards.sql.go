@@ -124,6 +124,9 @@ WHERE c.project_id = $1
       WHERE l.to_card_id = c.id AND l.kind = $6 AND b.status >= 0)
   AND (c.parent_id IS NULL OR NOT EXISTS (
       SELECT 1 FROM cards p WHERE p.id = c.parent_id AND p.status = $7))
+  AND (NOT c.verify OR c.parent_id IS NULL OR NOT EXISTS (
+      SELECT 1 FROM cards sib
+      WHERE sib.parent_id = c.parent_id AND sib.id <> c.id AND NOT sib.verify AND sib.status >= 0))
   AND c.lane IS NOT NULL
   AND (EXISTS (SELECT 1 FROM cards w WHERE w.project_id = c.project_id AND w.status = $8 AND w.lane = c.lane)
        OR EXISTS (SELECT 1 FROM locks k WHERE k.org_id = c.org_id AND k.name = c.lane AND k.expires_at > $9::timestamptz))
@@ -264,7 +267,7 @@ func (q *Queries) ExtendClaim(ctx context.Context, arg ExtendClaimParams) (int64
 }
 
 const getCard = `-- name: GetCard :one
-SELECT id, org_id, project_id, number, parent_id, kind, status, drop_reason, priority, created_by_kind, created_by_id, assignee_kind, assignee_id, answer_relayed, for_person, answered_by_kind, answered_by_id, answered_at, behalf_user_id, behalf_agent_id, behalf_kept_at, closed_at, folded_by_kind, folded_by_id, folded_at, version, page_bytes, created_at, updated_at, title, body, question_choices, answer, behalf_reason, behalf_session, branch, lane, folded_into, closing_note FROM cards WHERE id = $1
+SELECT id, org_id, project_id, number, parent_id, kind, status, drop_reason, priority, created_by_kind, created_by_id, assignee_kind, assignee_id, answer_relayed, for_person, verify, answered_by_kind, answered_by_id, answered_at, behalf_user_id, behalf_agent_id, behalf_kept_at, closed_at, folded_by_kind, folded_by_id, folded_at, version, page_bytes, attachment_count, created_at, updated_at, title, body, question_choices, answer, behalf_reason, behalf_session, branch, lane, folded_into, closing_note, git_info FROM cards WHERE id = $1
 `
 
 func (q *Queries) GetCard(ctx context.Context, id int64) (Card, error) {
@@ -286,6 +289,7 @@ func (q *Queries) GetCard(ctx context.Context, id int64) (Card, error) {
 		&i.AssigneeID,
 		&i.AnswerRelayed,
 		&i.ForPerson,
+		&i.Verify,
 		&i.AnsweredByKind,
 		&i.AnsweredByID,
 		&i.AnsweredAt,
@@ -298,6 +302,7 @@ func (q *Queries) GetCard(ctx context.Context, id int64) (Card, error) {
 		&i.FoldedAt,
 		&i.Version,
 		&i.PageBytes,
+		&i.AttachmentCount,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Title,
@@ -310,12 +315,13 @@ func (q *Queries) GetCard(ctx context.Context, id int64) (Card, error) {
 		&i.Lane,
 		&i.FoldedInto,
 		&i.ClosingNote,
+		&i.GitInfo,
 	)
 	return i, err
 }
 
 const getCardByNumber = `-- name: GetCardByNumber :one
-SELECT id, org_id, project_id, number, parent_id, kind, status, drop_reason, priority, created_by_kind, created_by_id, assignee_kind, assignee_id, answer_relayed, for_person, answered_by_kind, answered_by_id, answered_at, behalf_user_id, behalf_agent_id, behalf_kept_at, closed_at, folded_by_kind, folded_by_id, folded_at, version, page_bytes, created_at, updated_at, title, body, question_choices, answer, behalf_reason, behalf_session, branch, lane, folded_into, closing_note FROM cards WHERE project_id = $1 AND number = $2
+SELECT id, org_id, project_id, number, parent_id, kind, status, drop_reason, priority, created_by_kind, created_by_id, assignee_kind, assignee_id, answer_relayed, for_person, verify, answered_by_kind, answered_by_id, answered_at, behalf_user_id, behalf_agent_id, behalf_kept_at, closed_at, folded_by_kind, folded_by_id, folded_at, version, page_bytes, attachment_count, created_at, updated_at, title, body, question_choices, answer, behalf_reason, behalf_session, branch, lane, folded_into, closing_note, git_info FROM cards WHERE project_id = $1 AND number = $2
 `
 
 type GetCardByNumberParams struct {
@@ -342,6 +348,7 @@ func (q *Queries) GetCardByNumber(ctx context.Context, arg GetCardByNumberParams
 		&i.AssigneeID,
 		&i.AnswerRelayed,
 		&i.ForPerson,
+		&i.Verify,
 		&i.AnsweredByKind,
 		&i.AnsweredByID,
 		&i.AnsweredAt,
@@ -354,6 +361,7 @@ func (q *Queries) GetCardByNumber(ctx context.Context, arg GetCardByNumberParams
 		&i.FoldedAt,
 		&i.Version,
 		&i.PageBytes,
+		&i.AttachmentCount,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Title,
@@ -366,6 +374,7 @@ func (q *Queries) GetCardByNumber(ctx context.Context, arg GetCardByNumberParams
 		&i.Lane,
 		&i.FoldedInto,
 		&i.ClosingNote,
+		&i.GitInfo,
 	)
 	return i, err
 }
@@ -427,7 +436,7 @@ func (q *Queries) GetCardRevision(ctx context.Context, arg GetCardRevisionParams
 }
 
 const getCards = `-- name: GetCards :many
-SELECT id, org_id, project_id, number, parent_id, kind, status, drop_reason, priority, created_by_kind, created_by_id, assignee_kind, assignee_id, answer_relayed, for_person, answered_by_kind, answered_by_id, answered_at, behalf_user_id, behalf_agent_id, behalf_kept_at, closed_at, folded_by_kind, folded_by_id, folded_at, version, page_bytes, created_at, updated_at, title, body, question_choices, answer, behalf_reason, behalf_session, branch, lane, folded_into, closing_note FROM cards WHERE id = ANY($1::bigint[])
+SELECT id, org_id, project_id, number, parent_id, kind, status, drop_reason, priority, created_by_kind, created_by_id, assignee_kind, assignee_id, answer_relayed, for_person, verify, answered_by_kind, answered_by_id, answered_at, behalf_user_id, behalf_agent_id, behalf_kept_at, closed_at, folded_by_kind, folded_by_id, folded_at, version, page_bytes, attachment_count, created_at, updated_at, title, body, question_choices, answer, behalf_reason, behalf_session, branch, lane, folded_into, closing_note, git_info FROM cards WHERE id = ANY($1::bigint[])
 `
 
 func (q *Queries) GetCards(ctx context.Context, ids []int64) ([]Card, error) {
@@ -455,6 +464,7 @@ func (q *Queries) GetCards(ctx context.Context, ids []int64) ([]Card, error) {
 			&i.AssigneeID,
 			&i.AnswerRelayed,
 			&i.ForPerson,
+			&i.Verify,
 			&i.AnsweredByKind,
 			&i.AnsweredByID,
 			&i.AnsweredAt,
@@ -467,6 +477,7 @@ func (q *Queries) GetCards(ctx context.Context, ids []int64) ([]Card, error) {
 			&i.FoldedAt,
 			&i.Version,
 			&i.PageBytes,
+			&i.AttachmentCount,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.Title,
@@ -479,6 +490,7 @@ func (q *Queries) GetCards(ctx context.Context, ids []int64) ([]Card, error) {
 			&i.Lane,
 			&i.FoldedInto,
 			&i.ClosingNote,
+			&i.GitInfo,
 		); err != nil {
 			return nil, err
 		}
@@ -593,14 +605,14 @@ func (q *Queries) GetRequestKey(ctx context.Context, arg GetRequestKeyParams) (R
 
 const insertCard = `-- name: InsertCard :one
 INSERT INTO cards (id, org_id, project_id, number, parent_id, kind, status, drop_reason, priority,
-                   created_by_kind, created_by_id, assignee_kind, assignee_id, answer_relayed, for_person,
+                   created_by_kind, created_by_id, assignee_kind, assignee_id, answer_relayed, for_person, verify,
                    answered_by_kind, answered_by_id, answered_at, closed_at,
-                   version, page_bytes, created_at, updated_at, title, body, question_choices, answer, branch, lane)
+                   version, page_bytes, attachment_count, created_at, updated_at, title, body, question_choices, answer, branch, lane, git_info)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
-        $10, $11, $12, $13, $14, $15,
-        $16, $17, $18, $19,
-        1, $20, $21, $21, $22, $23, $24, $25, $26, $27)
-RETURNING id, org_id, project_id, number, parent_id, kind, status, drop_reason, priority, created_by_kind, created_by_id, assignee_kind, assignee_id, answer_relayed, for_person, answered_by_kind, answered_by_id, answered_at, behalf_user_id, behalf_agent_id, behalf_kept_at, closed_at, folded_by_kind, folded_by_id, folded_at, version, page_bytes, created_at, updated_at, title, body, question_choices, answer, behalf_reason, behalf_session, branch, lane, folded_into, closing_note
+        $10, $11, $12, $13, $14, $15, $16,
+        $17, $18, $19, $20,
+        1, $21, $22, $23, $23, $24, $25, $26, $27, $28, $29, $30)
+RETURNING id, org_id, project_id, number, parent_id, kind, status, drop_reason, priority, created_by_kind, created_by_id, assignee_kind, assignee_id, answer_relayed, for_person, verify, answered_by_kind, answered_by_id, answered_at, behalf_user_id, behalf_agent_id, behalf_kept_at, closed_at, folded_by_kind, folded_by_id, folded_at, version, page_bytes, attachment_count, created_at, updated_at, title, body, question_choices, answer, behalf_reason, behalf_session, branch, lane, folded_into, closing_note, git_info
 `
 
 type InsertCardParams struct {
@@ -619,11 +631,13 @@ type InsertCardParams struct {
 	AssigneeID      *int64     `db:"assignee_id"`
 	AnswerRelayed   bool       `db:"answer_relayed"`
 	ForPerson       bool       `db:"for_person"`
+	Verify          bool       `db:"verify"`
 	AnsweredByKind  *int16     `db:"answered_by_kind"`
 	AnsweredByID    *int64     `db:"answered_by_id"`
 	AnsweredAt      *time.Time `db:"answered_at"`
 	ClosedAt        *time.Time `db:"closed_at"`
 	PageBytes       int32      `db:"page_bytes"`
+	AttachmentCount int32      `db:"attachment_count"`
 	CreatedAt       time.Time  `db:"created_at"`
 	Title           string     `db:"title"`
 	Body            string     `db:"body"`
@@ -631,6 +645,7 @@ type InsertCardParams struct {
 	Answer          *string    `db:"answer"`
 	Branch          *string    `db:"branch"`
 	Lane            *string    `db:"lane"`
+	GitInfo         []byte     `db:"git_info"`
 }
 
 func (q *Queries) InsertCard(ctx context.Context, arg InsertCardParams) (Card, error) {
@@ -650,11 +665,13 @@ func (q *Queries) InsertCard(ctx context.Context, arg InsertCardParams) (Card, e
 		arg.AssigneeID,
 		arg.AnswerRelayed,
 		arg.ForPerson,
+		arg.Verify,
 		arg.AnsweredByKind,
 		arg.AnsweredByID,
 		arg.AnsweredAt,
 		arg.ClosedAt,
 		arg.PageBytes,
+		arg.AttachmentCount,
 		arg.CreatedAt,
 		arg.Title,
 		arg.Body,
@@ -662,6 +679,7 @@ func (q *Queries) InsertCard(ctx context.Context, arg InsertCardParams) (Card, e
 		arg.Answer,
 		arg.Branch,
 		arg.Lane,
+		arg.GitInfo,
 	)
 	var i Card
 	err := row.Scan(
@@ -680,6 +698,7 @@ func (q *Queries) InsertCard(ctx context.Context, arg InsertCardParams) (Card, e
 		&i.AssigneeID,
 		&i.AnswerRelayed,
 		&i.ForPerson,
+		&i.Verify,
 		&i.AnsweredByKind,
 		&i.AnsweredByID,
 		&i.AnsweredAt,
@@ -692,6 +711,7 @@ func (q *Queries) InsertCard(ctx context.Context, arg InsertCardParams) (Card, e
 		&i.FoldedAt,
 		&i.Version,
 		&i.PageBytes,
+		&i.AttachmentCount,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Title,
@@ -704,6 +724,7 @@ func (q *Queries) InsertCard(ctx context.Context, arg InsertCardParams) (Card, e
 		&i.Lane,
 		&i.FoldedInto,
 		&i.ClosingNote,
+		&i.GitInfo,
 	)
 	return i, err
 }
@@ -726,7 +747,7 @@ func (q *Queries) LatestComment(ctx context.Context, cardID int64) (Comment, err
 }
 
 const listBlockers = `-- name: ListBlockers :many
-SELECT b.id, b.org_id, b.project_id, b.number, b.parent_id, b.kind, b.status, b.drop_reason, b.priority, b.created_by_kind, b.created_by_id, b.assignee_kind, b.assignee_id, b.answer_relayed, b.for_person, b.answered_by_kind, b.answered_by_id, b.answered_at, b.behalf_user_id, b.behalf_agent_id, b.behalf_kept_at, b.closed_at, b.folded_by_kind, b.folded_by_id, b.folded_at, b.version, b.page_bytes, b.created_at, b.updated_at, b.title, b.body, b.question_choices, b.answer, b.behalf_reason, b.behalf_session, b.branch, b.lane, b.folded_into, b.closing_note FROM cards b
+SELECT b.id, b.org_id, b.project_id, b.number, b.parent_id, b.kind, b.status, b.drop_reason, b.priority, b.created_by_kind, b.created_by_id, b.assignee_kind, b.assignee_id, b.answer_relayed, b.for_person, b.verify, b.answered_by_kind, b.answered_by_id, b.answered_at, b.behalf_user_id, b.behalf_agent_id, b.behalf_kept_at, b.closed_at, b.folded_by_kind, b.folded_by_id, b.folded_at, b.version, b.page_bytes, b.attachment_count, b.created_at, b.updated_at, b.title, b.body, b.question_choices, b.answer, b.behalf_reason, b.behalf_session, b.branch, b.lane, b.folded_into, b.closing_note, b.git_info FROM cards b
 WHERE b.status >= 0
   AND EXISTS (SELECT 1 FROM card_links l
               WHERE l.from_card_id = b.id AND l.to_card_id = $1 AND l.kind = $2)
@@ -763,6 +784,7 @@ func (q *Queries) ListBlockers(ctx context.Context, arg ListBlockersParams) ([]C
 			&i.AssigneeID,
 			&i.AnswerRelayed,
 			&i.ForPerson,
+			&i.Verify,
 			&i.AnsweredByKind,
 			&i.AnsweredByID,
 			&i.AnsweredAt,
@@ -775,6 +797,7 @@ func (q *Queries) ListBlockers(ctx context.Context, arg ListBlockersParams) ([]C
 			&i.FoldedAt,
 			&i.Version,
 			&i.PageBytes,
+			&i.AttachmentCount,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.Title,
@@ -787,6 +810,7 @@ func (q *Queries) ListBlockers(ctx context.Context, arg ListBlockersParams) ([]C
 			&i.Lane,
 			&i.FoldedInto,
 			&i.ClosingNote,
+			&i.GitInfo,
 		); err != nil {
 			return nil, err
 		}
@@ -884,7 +908,7 @@ func (q *Queries) ListCardRevisions(ctx context.Context, arg ListCardRevisionsPa
 }
 
 const listChildren = `-- name: ListChildren :many
-SELECT id, org_id, project_id, number, parent_id, kind, status, drop_reason, priority, created_by_kind, created_by_id, assignee_kind, assignee_id, answer_relayed, for_person, answered_by_kind, answered_by_id, answered_at, behalf_user_id, behalf_agent_id, behalf_kept_at, closed_at, folded_by_kind, folded_by_id, folded_at, version, page_bytes, created_at, updated_at, title, body, question_choices, answer, behalf_reason, behalf_session, branch, lane, folded_into, closing_note FROM cards
+SELECT id, org_id, project_id, number, parent_id, kind, status, drop_reason, priority, created_by_kind, created_by_id, assignee_kind, assignee_id, answer_relayed, for_person, verify, answered_by_kind, answered_by_id, answered_at, behalf_user_id, behalf_agent_id, behalf_kept_at, closed_at, folded_by_kind, folded_by_id, folded_at, version, page_bytes, attachment_count, created_at, updated_at, title, body, question_choices, answer, behalf_reason, behalf_session, branch, lane, folded_into, closing_note, git_info FROM cards
 WHERE parent_id = $1
 ORDER BY priority DESC, number
 `
@@ -914,6 +938,7 @@ func (q *Queries) ListChildren(ctx context.Context, parentID *int64) ([]Card, er
 			&i.AssigneeID,
 			&i.AnswerRelayed,
 			&i.ForPerson,
+			&i.Verify,
 			&i.AnsweredByKind,
 			&i.AnsweredByID,
 			&i.AnsweredAt,
@@ -926,6 +951,7 @@ func (q *Queries) ListChildren(ctx context.Context, parentID *int64) ([]Card, er
 			&i.FoldedAt,
 			&i.Version,
 			&i.PageBytes,
+			&i.AttachmentCount,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.Title,
@@ -938,6 +964,7 @@ func (q *Queries) ListChildren(ctx context.Context, parentID *int64) ([]Card, er
 			&i.Lane,
 			&i.FoldedInto,
 			&i.ClosingNote,
+			&i.GitInfo,
 		); err != nil {
 			return nil, err
 		}
@@ -1159,7 +1186,7 @@ func (q *Queries) ListExpiredClaims(ctx context.Context, arg ListExpiredClaimsPa
 }
 
 const listFirstChildren = `-- name: ListFirstChildren :many
-SELECT id, org_id, project_id, number, parent_id, kind, status, drop_reason, priority, created_by_kind, created_by_id, assignee_kind, assignee_id, answer_relayed, for_person, answered_by_kind, answered_by_id, answered_at, behalf_user_id, behalf_agent_id, behalf_kept_at, closed_at, folded_by_kind, folded_by_id, folded_at, version, page_bytes, created_at, updated_at, title, body, question_choices, answer, behalf_reason, behalf_session, branch, lane, folded_into, closing_note FROM cards
+SELECT id, org_id, project_id, number, parent_id, kind, status, drop_reason, priority, created_by_kind, created_by_id, assignee_kind, assignee_id, answer_relayed, for_person, verify, answered_by_kind, answered_by_id, answered_at, behalf_user_id, behalf_agent_id, behalf_kept_at, closed_at, folded_by_kind, folded_by_id, folded_at, version, page_bytes, attachment_count, created_at, updated_at, title, body, question_choices, answer, behalf_reason, behalf_session, branch, lane, folded_into, closing_note, git_info FROM cards
 WHERE parent_id = $1
 ORDER BY priority DESC, number
 LIMIT $2
@@ -1195,6 +1222,7 @@ func (q *Queries) ListFirstChildren(ctx context.Context, arg ListFirstChildrenPa
 			&i.AssigneeID,
 			&i.AnswerRelayed,
 			&i.ForPerson,
+			&i.Verify,
 			&i.AnsweredByKind,
 			&i.AnsweredByID,
 			&i.AnsweredAt,
@@ -1207,6 +1235,7 @@ func (q *Queries) ListFirstChildren(ctx context.Context, arg ListFirstChildrenPa
 			&i.FoldedAt,
 			&i.Version,
 			&i.PageBytes,
+			&i.AttachmentCount,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.Title,
@@ -1219,6 +1248,7 @@ func (q *Queries) ListFirstChildren(ctx context.Context, arg ListFirstChildrenPa
 			&i.Lane,
 			&i.FoldedInto,
 			&i.ClosingNote,
+			&i.GitInfo,
 		); err != nil {
 			return nil, err
 		}
@@ -1231,7 +1261,7 @@ func (q *Queries) ListFirstChildren(ctx context.Context, arg ListFirstChildrenPa
 }
 
 const listOpenCardsAssignedTo = `-- name: ListOpenCardsAssignedTo :many
-SELECT id, org_id, project_id, number, parent_id, kind, status, drop_reason, priority, created_by_kind, created_by_id, assignee_kind, assignee_id, answer_relayed, for_person, answered_by_kind, answered_by_id, answered_at, behalf_user_id, behalf_agent_id, behalf_kept_at, closed_at, folded_by_kind, folded_by_id, folded_at, version, page_bytes, created_at, updated_at, title, body, question_choices, answer, behalf_reason, behalf_session, branch, lane, folded_into, closing_note FROM cards
+SELECT id, org_id, project_id, number, parent_id, kind, status, drop_reason, priority, created_by_kind, created_by_id, assignee_kind, assignee_id, answer_relayed, for_person, verify, answered_by_kind, answered_by_id, answered_at, behalf_user_id, behalf_agent_id, behalf_kept_at, closed_at, folded_by_kind, folded_by_id, folded_at, version, page_bytes, attachment_count, created_at, updated_at, title, body, question_choices, answer, behalf_reason, behalf_session, branch, lane, folded_into, closing_note, git_info FROM cards
 WHERE org_id = $1 AND assignee_kind = $2 AND assignee_id = $3 AND status >= 0
 ORDER BY id
 `
@@ -1269,6 +1299,7 @@ func (q *Queries) ListOpenCardsAssignedTo(ctx context.Context, arg ListOpenCards
 			&i.AssigneeID,
 			&i.AnswerRelayed,
 			&i.ForPerson,
+			&i.Verify,
 			&i.AnsweredByKind,
 			&i.AnsweredByID,
 			&i.AnsweredAt,
@@ -1281,6 +1312,7 @@ func (q *Queries) ListOpenCardsAssignedTo(ctx context.Context, arg ListOpenCards
 			&i.FoldedAt,
 			&i.Version,
 			&i.PageBytes,
+			&i.AttachmentCount,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.Title,
@@ -1293,6 +1325,7 @@ func (q *Queries) ListOpenCardsAssignedTo(ctx context.Context, arg ListOpenCards
 			&i.Lane,
 			&i.FoldedInto,
 			&i.ClosingNote,
+			&i.GitInfo,
 		); err != nil {
 			return nil, err
 		}
@@ -1372,7 +1405,7 @@ func (q *Queries) ListReplies(ctx context.Context, arg ListRepliesParams) ([]Lis
 }
 
 const lockCard = `-- name: LockCard :one
-SELECT id, org_id, project_id, number, parent_id, kind, status, drop_reason, priority, created_by_kind, created_by_id, assignee_kind, assignee_id, answer_relayed, for_person, answered_by_kind, answered_by_id, answered_at, behalf_user_id, behalf_agent_id, behalf_kept_at, closed_at, folded_by_kind, folded_by_id, folded_at, version, page_bytes, created_at, updated_at, title, body, question_choices, answer, behalf_reason, behalf_session, branch, lane, folded_into, closing_note FROM cards WHERE id = $1 FOR UPDATE
+SELECT id, org_id, project_id, number, parent_id, kind, status, drop_reason, priority, created_by_kind, created_by_id, assignee_kind, assignee_id, answer_relayed, for_person, verify, answered_by_kind, answered_by_id, answered_at, behalf_user_id, behalf_agent_id, behalf_kept_at, closed_at, folded_by_kind, folded_by_id, folded_at, version, page_bytes, attachment_count, created_at, updated_at, title, body, question_choices, answer, behalf_reason, behalf_session, branch, lane, folded_into, closing_note, git_info FROM cards WHERE id = $1 FOR UPDATE
 `
 
 // Takes the row lock a write would, and reads the row as committed at that
@@ -1396,6 +1429,7 @@ func (q *Queries) LockCard(ctx context.Context, id int64) (Card, error) {
 		&i.AssigneeID,
 		&i.AnswerRelayed,
 		&i.ForPerson,
+		&i.Verify,
 		&i.AnsweredByKind,
 		&i.AnsweredByID,
 		&i.AnsweredAt,
@@ -1408,6 +1442,7 @@ func (q *Queries) LockCard(ctx context.Context, id int64) (Card, error) {
 		&i.FoldedAt,
 		&i.Version,
 		&i.PageBytes,
+		&i.AttachmentCount,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Title,
@@ -1420,6 +1455,7 @@ func (q *Queries) LockCard(ctx context.Context, id int64) (Card, error) {
 		&i.Lane,
 		&i.FoldedInto,
 		&i.ClosingNote,
+		&i.GitInfo,
 	)
 	return i, err
 }
@@ -1502,7 +1538,7 @@ func (q *Queries) MarkClaimEnding(ctx context.Context, arg MarkClaimEndingParams
 }
 
 const nextReadyCard = `-- name: NextReadyCard :one
-SELECT c.id, c.org_id, c.project_id, c.number, c.parent_id, c.kind, c.status, c.drop_reason, c.priority, c.created_by_kind, c.created_by_id, c.assignee_kind, c.assignee_id, c.answer_relayed, c.for_person, c.answered_by_kind, c.answered_by_id, c.answered_at, c.behalf_user_id, c.behalf_agent_id, c.behalf_kept_at, c.closed_at, c.folded_by_kind, c.folded_by_id, c.folded_at, c.version, c.page_bytes, c.created_at, c.updated_at, c.title, c.body, c.question_choices, c.answer, c.behalf_reason, c.behalf_session, c.branch, c.lane, c.folded_into, c.closing_note FROM cards c
+SELECT c.id, c.org_id, c.project_id, c.number, c.parent_id, c.kind, c.status, c.drop_reason, c.priority, c.created_by_kind, c.created_by_id, c.assignee_kind, c.assignee_id, c.answer_relayed, c.for_person, c.verify, c.answered_by_kind, c.answered_by_id, c.answered_at, c.behalf_user_id, c.behalf_agent_id, c.behalf_kept_at, c.closed_at, c.folded_by_kind, c.folded_by_id, c.folded_at, c.version, c.page_bytes, c.attachment_count, c.created_at, c.updated_at, c.title, c.body, c.question_choices, c.answer, c.behalf_reason, c.behalf_session, c.branch, c.lane, c.folded_into, c.closing_note, c.git_info FROM cards c
 WHERE c.project_id = $1
   AND c.status = $2
   AND c.kind = $3
@@ -1514,6 +1550,9 @@ WHERE c.project_id = $1
       WHERE l.to_card_id = c.id AND l.kind = $6 AND b.status >= 0)
   AND (c.parent_id IS NULL OR NOT EXISTS (
       SELECT 1 FROM cards p WHERE p.id = c.parent_id AND p.status = $7))
+  AND (NOT c.verify OR c.parent_id IS NULL OR NOT EXISTS (
+      SELECT 1 FROM cards sib
+      WHERE sib.parent_id = c.parent_id AND sib.id <> c.id AND NOT sib.verify AND sib.status >= 0))
   AND (c.lane IS NULL OR (
       NOT EXISTS (SELECT 1 FROM cards w WHERE w.project_id = c.project_id AND w.status = $8 AND w.lane = c.lane)
       AND NOT EXISTS (SELECT 1 FROM locks k WHERE k.org_id = c.org_id AND k.name = c.lane AND k.expires_at > $9::timestamptz)))
@@ -1566,6 +1605,7 @@ func (q *Queries) NextReadyCard(ctx context.Context, arg NextReadyCardParams) (C
 		&i.AssigneeID,
 		&i.AnswerRelayed,
 		&i.ForPerson,
+		&i.Verify,
 		&i.AnsweredByKind,
 		&i.AnsweredByID,
 		&i.AnsweredAt,
@@ -1578,6 +1618,7 @@ func (q *Queries) NextReadyCard(ctx context.Context, arg NextReadyCardParams) (C
 		&i.FoldedAt,
 		&i.Version,
 		&i.PageBytes,
+		&i.AttachmentCount,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Title,
@@ -1590,6 +1631,7 @@ func (q *Queries) NextReadyCard(ctx context.Context, arg NextReadyCardParams) (C
 		&i.Lane,
 		&i.FoldedInto,
 		&i.ClosingNote,
+		&i.GitInfo,
 	)
 	return i, err
 }
@@ -1766,18 +1808,20 @@ const updateCard = `-- name: UpdateCard :one
 UPDATE cards
 SET status = $1, drop_reason = $2, priority = $3, parent_id = $4,
     assignee_kind = $5, assignee_id = $6, answer_relayed = $7, for_person = $8,
-    answered_by_kind = $9, answered_by_id = $10, answered_at = $11,
-    behalf_user_id = $12, behalf_agent_id = $13, behalf_kept_at = $14,
-    behalf_reason = $15, behalf_session = $16,
-    closed_at = $17, updated_at = $18,
-    title = $19, body = $20, page_bytes = $21, question_choices = $22, answer = $23,
-    branch = $24, lane = $25,
-    folded_into = $26, folded_at = $27,
-    folded_by_kind = $28, folded_by_id = $29,
-    closing_note = $30,
+    verify = $9,
+    answered_by_kind = $10, answered_by_id = $11, answered_at = $12,
+    behalf_user_id = $13, behalf_agent_id = $14, behalf_kept_at = $15,
+    behalf_reason = $16, behalf_session = $17,
+    closed_at = $18, updated_at = $19,
+    title = $20, body = $21, page_bytes = $22, attachment_count = $23,
+    question_choices = $24, answer = $25,
+    branch = $26, lane = $27, git_info = $28,
+    folded_into = $29, folded_at = $30,
+    folded_by_kind = $31, folded_by_id = $32,
+    closing_note = $33,
     version = version + 1
-WHERE id = $31 AND version = $32
-RETURNING id, org_id, project_id, number, parent_id, kind, status, drop_reason, priority, created_by_kind, created_by_id, assignee_kind, assignee_id, answer_relayed, for_person, answered_by_kind, answered_by_id, answered_at, behalf_user_id, behalf_agent_id, behalf_kept_at, closed_at, folded_by_kind, folded_by_id, folded_at, version, page_bytes, created_at, updated_at, title, body, question_choices, answer, behalf_reason, behalf_session, branch, lane, folded_into, closing_note
+WHERE id = $34 AND version = $35
+RETURNING id, org_id, project_id, number, parent_id, kind, status, drop_reason, priority, created_by_kind, created_by_id, assignee_kind, assignee_id, answer_relayed, for_person, verify, answered_by_kind, answered_by_id, answered_at, behalf_user_id, behalf_agent_id, behalf_kept_at, closed_at, folded_by_kind, folded_by_id, folded_at, version, page_bytes, attachment_count, created_at, updated_at, title, body, question_choices, answer, behalf_reason, behalf_session, branch, lane, folded_into, closing_note, git_info
 `
 
 type UpdateCardParams struct {
@@ -1789,6 +1833,7 @@ type UpdateCardParams struct {
 	AssigneeID      *int64     `db:"assignee_id"`
 	AnswerRelayed   bool       `db:"answer_relayed"`
 	ForPerson       bool       `db:"for_person"`
+	Verify          bool       `db:"verify"`
 	AnsweredByKind  *int16     `db:"answered_by_kind"`
 	AnsweredByID    *int64     `db:"answered_by_id"`
 	AnsweredAt      *time.Time `db:"answered_at"`
@@ -1802,10 +1847,12 @@ type UpdateCardParams struct {
 	Title           string     `db:"title"`
 	Body            string     `db:"body"`
 	PageBytes       int32      `db:"page_bytes"`
+	AttachmentCount int32      `db:"attachment_count"`
 	QuestionChoices []string   `db:"question_choices"`
 	Answer          *string    `db:"answer"`
 	Branch          *string    `db:"branch"`
 	Lane            *string    `db:"lane"`
+	GitInfo         []byte     `db:"git_info"`
 	FoldedInto      *string    `db:"folded_into"`
 	FoldedAt        *time.Time `db:"folded_at"`
 	FoldedByKind    *int16     `db:"folded_by_kind"`
@@ -1825,6 +1872,7 @@ func (q *Queries) UpdateCard(ctx context.Context, arg UpdateCardParams) (Card, e
 		arg.AssigneeID,
 		arg.AnswerRelayed,
 		arg.ForPerson,
+		arg.Verify,
 		arg.AnsweredByKind,
 		arg.AnsweredByID,
 		arg.AnsweredAt,
@@ -1838,10 +1886,12 @@ func (q *Queries) UpdateCard(ctx context.Context, arg UpdateCardParams) (Card, e
 		arg.Title,
 		arg.Body,
 		arg.PageBytes,
+		arg.AttachmentCount,
 		arg.QuestionChoices,
 		arg.Answer,
 		arg.Branch,
 		arg.Lane,
+		arg.GitInfo,
 		arg.FoldedInto,
 		arg.FoldedAt,
 		arg.FoldedByKind,
@@ -1867,6 +1917,7 @@ func (q *Queries) UpdateCard(ctx context.Context, arg UpdateCardParams) (Card, e
 		&i.AssigneeID,
 		&i.AnswerRelayed,
 		&i.ForPerson,
+		&i.Verify,
 		&i.AnsweredByKind,
 		&i.AnsweredByID,
 		&i.AnsweredAt,
@@ -1879,6 +1930,7 @@ func (q *Queries) UpdateCard(ctx context.Context, arg UpdateCardParams) (Card, e
 		&i.FoldedAt,
 		&i.Version,
 		&i.PageBytes,
+		&i.AttachmentCount,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Title,
@@ -1891,6 +1943,7 @@ func (q *Queries) UpdateCard(ctx context.Context, arg UpdateCardParams) (Card, e
 		&i.Lane,
 		&i.FoldedInto,
 		&i.ClosingNote,
+		&i.GitInfo,
 	)
 	return i, err
 }

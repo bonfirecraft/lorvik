@@ -41,17 +41,24 @@ var mapCountCols = fmt.Sprintf(
 
 // Lane names are compared in byte order so that the database and the cursor
 // agree whatever the database collation is.
-var mapGroupsFrom = fmt.Sprintf(`(
-	SELECT %[1]d::smallint AS gk, s.number AS gnum, ''::text COLLATE "C" AS gname, s.title AS title, s.status AS story_status, %[3]s
+func mapGroupsSource(collation string) string {
+	return fmt.Sprintf(`(
+	SELECT CAST(%[1]d AS SMALLINT) AS gk, s.number AS gnum, CAST('' AS TEXT) COLLATE %[5]s AS gname, s.title AS title, s.status AS story_status, %[3]s
 	FROM cards s LEFT JOIN cards c ON c.parent_id = s.id
 	WHERE s.project_id = @project_id AND s.kind = %[4]d
 	GROUP BY s.id
 	UNION ALL
-	SELECT %[2]d::smallint, 0::bigint, coalesce(c.lane, '') COLLATE "C", ''::text, 0::smallint, %[3]s
+	SELECT CAST(%[2]d AS SMALLINT), CAST(0 AS BIGINT), coalesce(c.lane, '') COLLATE %[5]s, CAST('' AS TEXT), CAST(0 AS SMALLINT), %[3]s
 	FROM cards c
 	WHERE c.project_id = @project_id AND c.parent_id IS NULL AND c.kind <> %[4]d
 	GROUP BY coalesce(c.lane, '')
-) g`, query.GroupStory, query.GroupLane, mapCountCols, domain.KindStory)
+) g`, query.GroupStory, query.GroupLane, mapCountCols, domain.KindStory, collation)
+}
+
+var (
+	mapGroupsFrom       = mapGroupsSource(`"C"`)
+	sqliteMapGroupsFrom = mapGroupsSource("BINARY")
+)
 
 var mapGroupKeyset = keyset[mapGroupRow]{
 	order: "g.gk, g.gnum, g.gname",
@@ -66,14 +73,18 @@ var mapGroupKeyset = keyset[mapGroupRow]{
 // counts of the cards outside any story, where a card with no lane is in the
 // lane named "". Ordered by kind, story number and lane.
 func (s *Store) ListMapGroups(ctx context.Context, projectID domain.ID, limit int, after *query.MapGroupRef) ([]query.MapGroup, int, error) {
-	q := newFilter()
+	q := newFilter(s.sqlite != nil)
 	q.args["project_id"] = int64(projectID)
 	var cursor pgx.NamedArgs
 	if after != nil {
 		cursor = pgx.NamedArgs{"c_kind": int16(after.Kind), "c_number": after.Number, "c_lane": after.Lane}
 	}
 	cols := "g.gk, g.gnum, g.gname, g.title, g.story_status, g.n_backlog, g.n_ready, g.n_working, g.n_waiting, g.n_done, g.n_dropped, g.n_open_questions"
-	rows, remaining, err := listKeyset(ctx, s.db, q, cols, mapGroupsFrom, mapGroupKeyset, query.Page{Limit: limit}, cursor)
+	from := mapGroupsFrom
+	if s.sqlite != nil {
+		from = sqliteMapGroupsFrom
+	}
+	rows, remaining, err := listKeyset(ctx, s.db, q, cols, from, mapGroupKeyset, query.Page{Limit: limit}, cursor)
 	if err != nil {
 		return nil, 0, wrap("list map groups", err)
 	}
@@ -104,22 +115,13 @@ type mapGroupLinkRow struct {
 	N          int64  `db:"n"`
 }
 
-// mapGroupOf is the SQL of the group of card c, whose parent is p: its story
-// when it has a parent or is a story, else its lane.
-func mapGroupOf(c, p, suffix string) string {
-	return fmt.Sprintf(
-		`CASE WHEN %[1]s.parent_id IS NOT NULL OR %[1]s.kind = %[3]d THEN %[4]d ELSE %[5]d END::smallint AS %[6]s_gk, `+
-			`CASE WHEN %[1]s.parent_id IS NOT NULL THEN %[2]s.number WHEN %[1]s.kind = %[3]d THEN %[1]s.number ELSE 0 END AS %[6]s_gnum, `+
-			`(CASE WHEN %[1]s.parent_id IS NULL AND %[1]s.kind <> %[3]d THEN coalesce(%[1]s.lane, '') ELSE '' END) COLLATE "C" AS %[6]s_gname`,
-		c, p, domain.KindStory, query.GroupStory, query.GroupLane, suffix)
-}
-
 // Links with an end in another project are not counted: a group is a part of
 // one project.
-var mapGroupLinksFrom = `(
-	SELECT from_gk, from_gnum, from_gname, to_gk, to_gnum, to_gname, kind, count(*)::bigint AS n
+func mapGroupLinksSource(collation string) string {
+	return `(
+	SELECT from_gk, from_gnum, from_gname, to_gk, to_gnum, to_gname, kind, count(*) AS n
 	FROM (
-		SELECT ` + mapGroupOf("fc", "fp", "from") + `, ` + mapGroupOf("tc", "tp", "to") + `, l.kind
+		SELECT ` + mapGroupOf("fc", "fp", "from", collation) + `, ` + mapGroupOf("tc", "tp", "to", collation) + `, l.kind
 		FROM card_links l
 		JOIN cards fc ON fc.id = l.from_card_id
 		JOIN cards tc ON tc.id = l.to_card_id
@@ -130,6 +132,20 @@ var mapGroupLinksFrom = `(
 	WHERE (from_gk, from_gnum, from_gname) <> (to_gk, to_gnum, to_gname)
 	GROUP BY from_gk, from_gnum, from_gname, to_gk, to_gnum, to_gname, kind
 ) g`
+}
+
+var (
+	mapGroupLinksFrom       = mapGroupLinksSource(`"C"`)
+	sqliteMapGroupLinksFrom = mapGroupLinksSource("BINARY")
+)
+
+func mapGroupOf(c, p, suffix, collation string) string {
+	return fmt.Sprintf(
+		`CAST(CASE WHEN %[1]s.parent_id IS NOT NULL OR %[1]s.kind = %[3]d THEN %[4]d ELSE %[5]d END AS SMALLINT) AS %[6]s_gk, `+
+			`CASE WHEN %[1]s.parent_id IS NOT NULL THEN %[2]s.number WHEN %[1]s.kind = %[3]d THEN %[1]s.number ELSE 0 END AS %[6]s_gnum, `+
+			`(CASE WHEN %[1]s.parent_id IS NULL AND %[1]s.kind <> %[3]d THEN coalesce(%[1]s.lane, '') ELSE '' END) COLLATE %[7]s AS %[6]s_gname`,
+		c, p, domain.KindStory, query.GroupStory, query.GroupLane, suffix, collation)
+}
 
 var mapGroupLinkKeyset = keyset[mapGroupLinkRow]{
 	order: "g.from_gk, g.from_gnum, g.from_gname, g.to_gk, g.to_gnum, g.to_gname, g.kind",
@@ -145,7 +161,7 @@ var mapGroupLinkKeyset = keyset[mapGroupLinkRow]{
 // links run from a card of the first to a card of the second. Ordered by from
 // group, to group and kind.
 func (s *Store) ListMapGroupLinks(ctx context.Context, projectID domain.ID, limit int, after *query.MapGroupLinkCursor) ([]query.MapGroupLink, int, error) {
-	q := newFilter()
+	q := newFilter(s.sqlite != nil)
 	q.args["project_id"] = int64(projectID)
 	var cursor pgx.NamedArgs
 	if after != nil {
@@ -153,7 +169,11 @@ func (s *Store) ListMapGroupLinks(ctx context.Context, projectID domain.ID, limi
 			"c_tk": int16(after.To.Kind), "c_tn": after.To.Number, "c_tl": after.To.Lane, "c_kind": int16(after.Kind)}
 	}
 	cols := "g.from_gk, g.from_gnum, g.from_gname, g.to_gk, g.to_gnum, g.to_gname, g.kind, g.n"
-	rows, remaining, err := listKeyset(ctx, s.db, q, cols, mapGroupLinksFrom, mapGroupLinkKeyset, query.Page{Limit: limit}, cursor)
+	from := mapGroupLinksFrom
+	if s.sqlite != nil {
+		from = sqliteMapGroupLinksFrom
+	}
+	rows, remaining, err := listKeyset(ctx, s.db, q, cols, from, mapGroupLinkKeyset, query.Page{Limit: limit}, cursor)
 	if err != nil {
 		return nil, 0, wrap("list map group links", err)
 	}

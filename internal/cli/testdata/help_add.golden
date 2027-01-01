@@ -28,6 +28,7 @@ Flags
       --blocks int64Slice    Card number this question blocks (repeatable) (default [])
   -b, --body string          Card body (- reads stdin)
       --choice stringArray   Allowed answer for a question (repeatable)
+      --fixes int            Link this card with 'fixes' to a delivered story or card number
   -h, --help                 help for add
       --kind string          task (default), question, story or decision
       --lane string          Lane tag, e.g. schema or web
@@ -36,6 +37,7 @@ Flags
       --priority string      low, normal, high or urgent
       --ready                Create in ready instead of backlog
       --supersedes int       Accepted decision number this decision replaces (decisions only)
+      --verify               Mark as the story's verification gate task (waits for non-verify siblings)
 
 Global flags
       --api-url string   Server URL (default: LORVIK_API_URL)

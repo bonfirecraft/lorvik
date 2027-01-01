@@ -54,6 +54,8 @@ type cardInput struct {
 	Choices    []string `json:"choices,omitempty"`
 	Blocks     []int64  `json:"blocks,omitempty"`
 	ForPerson  bool     `json:"for_person,omitempty"`
+	Verify     bool     `json:"verify,omitempty"`
+	Fixes      int64    `json:"fixes,omitempty"`
 }
 
 // wire is the request body without the assignee, which needs the server.
@@ -61,7 +63,7 @@ func (in cardInput) wire() apitypes.CreateCard {
 	req := apitypes.CreateCard{
 		Kind: in.Kind, Title: in.Title, Body: in.Body, Page: in.Page, Priority: in.Priority,
 		Choices: in.Choices, Blocks: in.Blocks, Lane: in.Lane, Parent: in.Parent, Supersedes: in.Supersedes,
-		ForPerson: in.ForPerson,
+		ForPerson: in.ForPerson, Verify: in.Verify,
 	}
 	if in.Ready {
 		req.Status = "ready"
@@ -81,11 +83,12 @@ type outboxEntry struct {
 	Session string `json:"session"`
 	Command string `json:"command"`
 	// Card and Text are a comment's inputs, Card and the next three a done's.
-	Card             int64  `json:"card,omitempty"`
-	Text             string `json:"text,omitempty"`
-	Note             string `json:"note,omitempty"`
-	Into             string `json:"into,omitempty"`
-	NoContractChange bool   `json:"no_contract_change,omitempty"`
+	Card             int64             `json:"card,omitempty"`
+	Text             string            `json:"text,omitempty"`
+	Note             string            `json:"note,omitempty"`
+	Into             string            `json:"into,omitempty"`
+	NoContractChange bool              `json:"no_contract_change,omitempty"`
+	Git              *apitypes.GitInfo `json:"git,omitempty"`
 	cardInput
 	Refused *outboxRefusal `json:"refused,omitempty"`
 	// raw is a line that is not an entry, kept verbatim so a hand edit is
@@ -519,7 +522,7 @@ func (a *app) replay(ctx context.Context, c *client.Client, slug string, e outbo
 		if err != nil {
 			return apitypes.Card{}, err
 		}
-		return a.doneCard(ctx, c, slug, e.Card, e.Note, fold, e.ID, e.Session, true)
+		return a.doneCard(ctx, c, slug, e.Card, e.Note, fold, e.Git, e.ID, e.Session, true)
 	}
 	return apitypes.Card{}, cmdutil.Usagef("queued entry %s has an unknown command %q", e.ID, e.Command)
 }

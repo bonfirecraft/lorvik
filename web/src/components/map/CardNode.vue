@@ -3,12 +3,15 @@ import { computed } from 'vue'
 import { useMapNodeFocus } from '../../composables/useMapFocus'
 import { actorName } from '../../lib/actors'
 import { humanActionWord, stateWord } from '../../lib/cards'
+import { diffSummary } from '../../lib/gitFormat'
 import type { PlacedNode } from '../../lib/map/elkGraph'
 import CardLink from '../card/CardLink.vue'
 import PriorityBadge from '../PriorityBadge.vue'
 import MapNodeHandles from './MapNodeHandles.vue'
+import IconPage from '~icons/lucide/app-window'
 import IconCircleHelp from '~icons/lucide/circle-help'
 import IconDiamond from '~icons/lucide/diamond'
+import IconImage from '~icons/lucide/image'
 import IconSquareCheck from '~icons/lucide/square-check'
 
 const props = defineProps<{ node: PlacedNode; slug: string }>()
@@ -20,6 +23,7 @@ const icon = computed(() => (card.value.kind === 'question' ? IconCircleHelp : c
 const word = computed(() => stateWord(card.value.kind, card.value.status, card.value.drop_reason, card.value.decision))
 const holder = computed(() => (card.value.claim ? actorName(card.value.claim.actor) : ''))
 const needsWord = computed(() => humanActionWord(card.value.kind))
+const gitDiff = computed(() => diffSummary(card.value.git))
 </script>
 
 <template>
@@ -41,6 +45,8 @@ const needsWord = computed(() => humanActionWord(card.value.kind))
       <div class="flex h-5 items-center gap-1.5">
         <component :is="icon" class="h-4 w-4 shrink-0" :class="card.kind === 'task' ? 'text-muted' : 'text-question'" />
         <span class="ident text-base text-muted">#{{ card.number }}</span>
+        <span v-if="card.page_bytes" class="inline-flex shrink-0 text-muted" title="Has a page"><IconPage class="h-3.5 w-3.5" aria-hidden="true" /><span class="sr-only">Has a page</span></span>
+        <span v-if="card.attachment_count" class="inline-flex shrink-0 items-center gap-0.5 text-xs text-muted" :title="`${card.attachment_count} attachment(s)`"><IconImage class="h-3.5 w-3.5" aria-hidden="true" />{{ card.attachment_count }}</span>
         <span class="ml-auto flex items-center gap-1.5 text-xs">
           <span v-if="holder" class="inline-flex items-center gap-1 text-muted" :title="`Claimed by ${holder}`">
             <span class="swatch h-2 w-2" style="--c: var(--color-accent)" aria-hidden="true"></span>claimed
@@ -49,9 +55,10 @@ const needsWord = computed(() => humanActionWord(card.value.kind))
         </span>
       </div>
       <div class="map-title mt-1.5 text-sm leading-snug font-medium">{{ card.title }}</div>
-      <div class="mt-auto flex items-center gap-1.5 pt-2">
-        <span class="badge badge-tight" :class="`badge-st-${card.status}`"><span class="swatch h-2 w-2" aria-hidden="true"></span>{{ word }}</span>
-        <span v-if="card.lane" class="truncate text-xs text-muted" :title="`Lane ${card.lane}`">{{ card.lane }}</span>
+      <div class="mt-auto flex min-w-0 items-center gap-1.5 overflow-hidden pt-2">
+        <span class="badge badge-tight shrink-0" :class="`badge-st-${card.status}`"><span class="swatch h-2 w-2" aria-hidden="true"></span>{{ word }}</span>
+        <span v-if="card.lane && !gitDiff" class="truncate text-xs text-muted" :title="`Lane ${card.lane}`">{{ card.lane }}</span>
+        <span v-if="gitDiff" class="ml-auto min-w-0 truncate font-mono text-xs text-muted" :title="`Git diff: ${gitDiff}`">{{ gitDiff }}</span>
       </div>
     </div>
   </CardLink>

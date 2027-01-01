@@ -80,7 +80,7 @@ func (s *Service) AcquireLock(ctx context.Context, name string, in apitypes.Acqu
 		return apitypes.Lock{}, invalidField("card", "project is only for naming a card")
 	}
 	var out domain.Lock
-	err = s.store.WithTx(ctx, func(tx Store) error {
+	err = s.withTx(ctx, func(tx Store) error {
 		if err := s.requireAnywhere(ctx, tx, p, domain.PermCardWrite); err != nil {
 			return err
 		}
@@ -157,7 +157,7 @@ func (s *Service) RenewLock(ctx context.Context, name string, in apitypes.RenewL
 		return apitypes.Lock{}, err
 	}
 	var out domain.Lock
-	err = s.store.WithTx(ctx, func(tx Store) error {
+	err = s.withTx(ctx, func(tx Store) error {
 		cur, err := s.liveLock(ctx, tx, p, name)
 		if err != nil {
 			return err
@@ -197,7 +197,7 @@ func (s *Service) ReleaseLock(ctx context.Context, name string, force bool, lock
 	if err != nil {
 		return err
 	}
-	return s.store.WithTx(ctx, func(tx Store) error {
+	return s.withTx(ctx, func(tx Store) error {
 		cur, err := s.liveLock(ctx, tx, p, name)
 		if err != nil {
 			return err
@@ -380,7 +380,7 @@ func (s *Service) sweepLocks(ctx context.Context, now time.Time) (int, error) {
 // name over since the sweeper listed it, and that new lease must stay.
 func (s *Service) expireLock(ctx context.Context, l domain.Lock, now time.Time) (bool, error) {
 	done := false
-	err := s.store.WithTx(ctx, func(tx Store) error {
+	err := s.withTx(ctx, func(tx Store) error {
 		done = false
 		cur, err := tx.GetLock(ctx, l.OrgID, l.Name)
 		if errors.Is(err, domain.ErrNotFound) {

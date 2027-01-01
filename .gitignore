@@ -34,6 +34,7 @@ go.work.sum
 
 # Local scratch (diagrams, notes), never committed
 /tmp/
+/temp/
 .serena/
 .windsurf/
 .devin/
@@ -42,3 +43,7 @@ skills-lock.json
 .agents/skills/*
 .hallmark/
 .impeccable/
+
+# Default local server database and SQLite sidecar files
+/lorvik.db
+/lorvik.db-*

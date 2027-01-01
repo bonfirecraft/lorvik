@@ -1,6 +1,7 @@
 Create a decision card and print its line. The body is the sections
 ## Context, ## Decision and ## Consequences; -m is the decision text and is
 required, --context and --consequences are optional and left out when empty.
+--page-file PATH attaches an HTML page (- reads stdin); not with '-m -'.
 
 An agent's decision is proposed (ready) and a human reviewer accepts it with
 'lorvik decisions accept'. A human caller records it as accepted (done) at
@@ -21,6 +22,7 @@ Flags
       --context string        What is being decided and what constrains it
   -h, --help                  help for decide
   -m, --message string        The decision (required; - reads stdin)
+      --page-file string      HTML page for the decision from a file (- reads stdin)
       --parent int            Parent story number
       --proposed              Leave it proposed for a reviewer even when a human records it
       --supersedes int        Accepted decision number this one replaces

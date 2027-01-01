@@ -3,11 +3,13 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "packageManager": "bun@1.4.5",
+  "packageManager": "bun@1.5.0",
   "scripts": {
     "dev": "vite",
-    "build": "vue-tsc -b && vite build --emptyOutDir && touch dist/.gitkeep",
-    "preview": "vite preview"
+    "typecheck": "bun ./scripts/typecheck.cjs",
+    "build": "bun run typecheck && vite build --emptyOutDir && touch dist/.gitkeep",
+    "preview": "vite preview",
+    "test": "bun test"
   },
   "dependencies": {
     "@vue-flow/core": "1.48.2",

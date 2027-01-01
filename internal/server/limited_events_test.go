@@ -713,6 +713,7 @@ func TestLimitedEventTypesAndWhoTheyConcern(t *testing.T) {
 		domain.EventMembershipInvited, domain.EventMembershipRequested,
 		domain.EventIdentityLinked, domain.EventIdentityUnlinked, domain.EventIdentitySignInFailed, domain.EventIdentitySignInRefused,
 		domain.EventTokenRotated, domain.EventTokenReuseDetected,
+		domain.EventWebhookCreated, domain.EventWebhookUpdated, domain.EventWebhookDeleted,
 	}
 	for _, typ := range domain.AllEventTypes {
 		if got := typ.Limited(); got != slices.Contains(want, typ) {

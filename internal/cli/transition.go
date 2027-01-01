@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"fmt"
+	"os"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -53,6 +54,8 @@ func newDone(a *app) *cobra.Command {
 	var (
 		note, into string
 		noContract bool
+		noGit      bool
+		links      []string
 	)
 	cmd := &cobra.Command{
 		Use:   "done <number>",
@@ -87,11 +90,21 @@ Examples:
 			if err != nil {
 				return err
 			}
+			extLinks, err := parseExternalLinks(links)
+			if err != nil {
+				return err
+			}
 			ctx := cmd.Context()
+			var gitInfo *apitypes.GitInfo
+			if !noGit {
+				snap := captureGitSnapshot(ctx, a.workDir())
+				gitInfo = snap.Info
+			}
+			gitInfo = mergeGitLinks(gitInfo, extLinks)
 			key := newRequestKey()
-			e := outboxEntry{ID: key, Command: cmdDone, Card: n, Note: note, Into: into, NoContractChange: noContract}
+			e := outboxEntry{ID: key, Command: cmdDone, Card: n, Note: note, Into: into, NoContractChange: noContract, Git: gitInfo}
 			card, queued, err := attempt(ctx, a, e, func(c *client.Client, slug string) (apitypes.Card, error) {
-				return a.doneCard(ctx, c, slug, n, note, fold, key, a.session(), false)
+				return a.doneCard(ctx, c, slug, n, note, fold, gitInfo, key, a.session(), false)
 			})
 			if err != nil || queued {
 				return err
@@ -103,14 +116,25 @@ Examples:
 	f.StringVarP(&note, "message", "m", "", "Short note recorded on the event")
 	f.StringVar(&into, "into", "", "Requirements document the result was folded into (required for a story; allowed on a card without a parent)")
 	f.BoolVar(&noContract, "no-contract-change", false, "Fold into nothing: no durable change (required for a story, or --into; allowed on a card without a parent)")
+	f.BoolVar(&noGit, "no-git", false, "Skip automatic local git metadata capture")
+	f.StringArrayVar(&links, "link", nil, "Attach an external link (kind=url or kind=url|label; repeatable)")
 	return cmd
+}
+
+func (a *app) workDir() string {
+	getwd := os.Getwd
+	if a.f.Getwd != nil {
+		getwd = a.f.Getwd
+	}
+	dir, _ := getwd()
+	return dir
 }
 
 // doneCard is what done does: read the card, claim it first when it is not
 // held under this session's claim, then close it under key. The outbox runs
 // it again for a queued done, with the session the entry was made in and
 // replayed set.
-func (a *app) doneCard(ctx context.Context, c *client.Client, slug string, n int64, note string, fold *apitypes.Fold, key, session string, replayed bool) (apitypes.Card, error) {
+func (a *app) doneCard(ctx context.Context, c *client.Client, slug string, n int64, note string, fold *apitypes.Fold, gitInfo *apitypes.GitInfo, key, session string, replayed bool) (apitypes.Card, error) {
 	cur, err := c.GetCard(ctx, slug, n)
 	if err != nil {
 		return apitypes.Card{}, err
@@ -126,7 +150,7 @@ func (a *app) doneCard(ctx context.Context, c *client.Client, slug string, n int
 		// first: claiming first would take the reopened card, or be refused
 		// for one somebody else took. A key the server has not seen is
 		// refused here for the missing claim and stays free.
-		moved, err := c.TransitionCard(client.WithRequestKey(ctx, key), slug, n, apitypes.TransitionCard{Version: cur.Version, Status: "done", Note: note, Fold: fold})
+		moved, err := c.TransitionCard(client.WithRequestKey(ctx, key), slug, n, apitypes.TransitionCard{Version: cur.Version, Status: "done", Note: note, Fold: fold, Git: gitInfo})
 		if _, refused := a.refusalOf(err); !refused {
 			return moved, err
 		}
@@ -146,7 +170,7 @@ func (a *app) doneCard(ctx context.Context, c *client.Client, slug string, n int
 		}
 		cur = claimed
 	}
-	return c.TransitionCard(client.WithRequestKey(ctx, key), slug, n, apitypes.TransitionCard{Version: cur.Version, Status: "done", Note: note, Fold: fold})
+	return c.TransitionCard(client.WithRequestKey(ctx, key), slug, n, apitypes.TransitionCard{Version: cur.Version, Status: "done", Note: note, Fold: fold, Git: gitInfo})
 }
 
 // foldArg turns --into and --no-contract-change into the wire fold. Neither
@@ -279,7 +303,10 @@ Examples:
 }
 
 func newStart(a *app) *cobra.Command {
-	var branch, lease string
+	var (
+		branch, lease string
+		noGit         bool
+	)
 	cmd := &cobra.Command{
 		Use:   "start <number>",
 		Short: "Claim a card and mark it working",
@@ -306,10 +333,30 @@ Examples:
 			if err != nil {
 				return err
 			}
+			var upd apitypes.UpdateCard
+			needUpdate := false
 			if cmd.Flags().Changed("branch") {
-				card, err = c.UpdateCard(cmd.Context(), slug, n, apitypes.UpdateCard{Version: card.Version, Branch: &branch})
-				if err != nil {
-					return err
+				upd.Branch = &branch
+				needUpdate = true
+			}
+			if !noGit {
+				snap := captureGitSnapshot(cmd.Context(), a.workDir())
+				if !cmd.Flags().Changed("branch") && snap.Branch != "" && card.Branch == "" {
+					b := snap.Branch
+					upd.Branch = &b
+					needUpdate = true
+				}
+				if snap.Info != nil {
+					upd.Git = snap.Info
+					needUpdate = true
+				}
+			}
+			if needUpdate {
+				upd.Version = card.Version
+				if updated, uerr := c.UpdateCard(cmd.Context(), slug, n, upd); uerr == nil {
+					card = updated
+				} else if cmd.Flags().Changed("branch") {
+					return uerr
 				}
 			}
 			return a.emitCard(cmd.Context(), card)
@@ -317,5 +364,6 @@ Examples:
 	}
 	cmd.Flags().StringVar(&branch, "branch", "", "Git branch the work is on")
 	cmd.Flags().StringVar(&lease, "for", "", forHelp)
+	cmd.Flags().BoolVar(&noGit, "no-git", false, "Skip automatic local git branch and commit capture")
 	return cmd
 }

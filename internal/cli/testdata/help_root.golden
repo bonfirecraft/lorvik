@@ -18,9 +18,11 @@ Find work
   inbox       Show what others did since your last look
   ls          List cards, one line each
   next        Show the best ready card nobody has claimed
+  pulse       Show operational health and flow metrics
   search      Search cards, decisions and notes
   show        Show one card in full
   status      Summarise the project: counts, open questions, my cards
+  wake        Wait on SSE until a board event concerns this chat
   watch       Block until the first event on a card, then exit (only when idle)
   who         List who is working on what, across the org
 
@@ -43,6 +45,7 @@ Write to the board
   add         Create a card
   answer      Answer a question card
   ask         Ask a human a question on the board
+  attach      Attach, list, download or remove images on a card
   comment     Leave or read comments on a card
   decide      Record a decision
   edit        Change a card's title, body, page, priority, parent or assignee
@@ -62,6 +65,7 @@ Setup
   completion  Generate the autocompletion script for the specified shell
   init        Bind this directory to a project with .lorvik.toml
   login       Sign in with GitHub or a password, or store a token you were given
+  mcp         Run the ultra-lean stdio MCP server for desktop and IDE agents
   me          Show who the current token authenticates as
   session     Print this chat's session label and whether to pass --session
 
@@ -71,6 +75,7 @@ Org and access
   org         Show and change the org and its settings
   project     List, create, change and archive projects
   token       List, create and revoke API tokens
+  webhook     Manage outbound notification webhooks (admins)
 
 Other
   actors      Resolve actor ids to names

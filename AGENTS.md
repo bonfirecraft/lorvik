@@ -4,7 +4,7 @@ Read this first. It is short on purpose; details live in the linked files.
 
 ## What this is
 
-A task tracker shared by humans and AI agents. Go server (`lorvikd`) on Postgres, Go CLI (`lorvik`), Vue 3 dashboard in `web/`, agent skill in `skills/lorvik/`. Plan and decisions: `docs/plan.md`. Licensing: `LICENSING.md`.
+A task tracker shared by humans and AI agents. Go server (`lorvikd`) with SQLite by default or PostgreSQL, Go CLI (`lorvik`), Vue 3 dashboard in `web/`, agent skill in `skills/lorvik/`. Plan and decisions: `docs/plan.md`. Licensing: `LICENSING.md`.
 
 ## Commands
 
@@ -15,7 +15,8 @@ task test                   # unit tests, race detector, no infrastructure neede
 task lint                   # gofmt, go vet, golangci-lint
 task check                  # the full gate: lint, tests, drift
 task db:up                  # local Postgres on :5432 (user/pass/db: lorvik)
-task test:integration       # store tests, needs LORVIK_TEST_DATABASE_URL
+task test:sqlite            # store tests against a temporary SQLite database
+task test:integration       # PostgreSQL tests, needs LORVIK_TEST_DATABASE_URL
 task web:build              # dashboard into web/dist (needs bun)
 task dev                    # lorvikd with live reload, UI proxied to Vite
 go test -race ./internal/cli/ -run TestPing   # one test
@@ -33,7 +34,7 @@ A fresh clone builds with no Node installed: `web/dist/.gitkeep` is committed an
 - Interfaces are declared by the consumer. Loggers, config and DB handles are injected; no package globals.
 - Every CLI command supports `--json` with a stable field set. Stdout is data, stderr is diagnostics. One exception, the owner's choice (#372): the cards a chat holds follow every command's output on stdout (`holding  #N ...` lines; a `holding` field in `--json`), see `docs/requirements/board.md`.
 - Generated code (sqlc, OpenAPI) is committed. Run `task generate`; `task check` fails on drift.
-- Database schema: until the owner declares a production deployment, `internal/store/migrations/00001_init.sql` is edited in place and databases are dropped and recreated (`DROP SCHEMA public CASCADE; CREATE SCHEMA public;` then `lorvikd migrate up`). Do not add a second migration file before then. Columns carry no `DEFAULT`: every value comes from the application.
+- Keep the SQLite schema in `internal/store/sqlite_migrations/00001_init.sql` in sync with the PostgreSQL schema. Until the owner declares a production deployment, `internal/store/migrations/00001_init.sql` is edited in place and databases are dropped and recreated (`DROP SCHEMA public CASCADE; CREATE SCHEMA public;` then `lorvikd migrate up`). Do not add a second migration file before then. Columns carry no `DEFAULT`: every value comes from the application.
 
 ## Tests
 
@@ -49,7 +50,7 @@ Per card, the fast checks:
 gofmt -l . && go vet ./... && go fix ./... && go test -race ./... && go mod tidy
 ```
 
-Once per story, in its verify task, the full gate: `task check`, `task test:integration` against a fresh `lorvik_test` database, and `task web:build` when `web/` changed. The verify task is the only card that uses the shared database and the web build; say so in a comment on it while it runs.
+Once per story, in its verify task, the full gate: `task check`, `task test:sqlite`, `task test:integration` against a fresh `lorvik_test` database, and `task web:build` when `web/` changed. The verify task is the only card that uses the shared database and the web build; say so in a comment on it while it runs.
 
 Report failures with their output. Do not claim success for steps you skipped.
 

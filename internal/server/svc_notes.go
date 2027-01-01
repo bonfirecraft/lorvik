@@ -18,7 +18,7 @@ func (s *Service) CreateNote(ctx context.Context, in apitypes.CreateNote) (apity
 		return apitypes.Note{}, err
 	}
 	var out domain.Note
-	err = s.store.WithTx(ctx, func(tx Store) error {
+	err = s.withTx(ctx, func(tx Store) error {
 		proj, a, perr := s.noteProject(ctx, tx, p, in.Project)
 		if perr != nil {
 			return perr
@@ -206,7 +206,7 @@ func (s *Service) UpdateNote(ctx context.Context, projectSlug, key string, in ap
 		return apitypes.Note{}, err
 	}
 	var out domain.Note
-	err = s.store.WithTx(ctx, func(tx Store) error {
+	err = s.withTx(ctx, func(tx Store) error {
 		a, n, lerr := s.loadNote(ctx, tx, p, projectSlug, key)
 		if lerr != nil {
 			return lerr

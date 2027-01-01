@@ -181,11 +181,12 @@ const (
 	LinkDuplicates CardLinkKind = 3
 	LinkSupersedes CardLinkKind = 4
 	LinkApplies    CardLinkKind = 5
+	LinkFixes      CardLinkKind = 6
 )
 
 var cardLinkKinds = names[CardLinkKind]{"kind",
-	[]CardLinkKind{LinkBlocks, LinkRelates, LinkDuplicates, LinkSupersedes, LinkApplies},
-	[]string{"blocks", "relates", "duplicates", "supersedes", "applies"}}
+	[]CardLinkKind{LinkBlocks, LinkRelates, LinkDuplicates, LinkSupersedes, LinkApplies, LinkFixes},
+	[]string{"blocks", "relates", "duplicates", "supersedes", "applies", "fixes"}}
 
 func (k CardLinkKind) String() string { return cardLinkKinds.name(k) }
 
@@ -239,23 +240,24 @@ type Harness int16
 
 // Harness values. Other is the escape hatch for runtimes not listed.
 const (
-	HarnessOther      Harness = 0
-	HarnessClaudeCode Harness = 1
-	HarnessCodex      Harness = 2
-	HarnessOpenCode   Harness = 3
-	HarnessGeminiCLI  Harness = 4
-	HarnessCopilotCLI Harness = 5
-	HarnessCursor     Harness = 6
-	HarnessPi         Harness = 7
-	HarnessQwen       Harness = 8
-	HarnessDsh        Harness = 9
-	HarnessGoose      Harness = 10
+	HarnessOther       Harness = 0
+	HarnessClaudeCode  Harness = 1
+	HarnessCodex       Harness = 2
+	HarnessOpenCode    Harness = 3
+	HarnessGeminiCLI   Harness = 4
+	HarnessCopilotCLI  Harness = 5
+	HarnessCursor      Harness = 6
+	HarnessPi          Harness = 7
+	HarnessQwen        Harness = 8
+	HarnessDsh         Harness = 9
+	HarnessGoose       Harness = 10
+	HarnessAntigravity Harness = 11
 )
 
 var harnesses = names[Harness]{"harness",
 	[]Harness{HarnessOther, HarnessClaudeCode, HarnessCodex, HarnessOpenCode, HarnessGeminiCLI, HarnessCopilotCLI, HarnessCursor,
-		HarnessPi, HarnessQwen, HarnessDsh, HarnessGoose},
-	[]string{"other", "claude-code", "codex", "opencode", "gemini-cli", "copilot-cli", "cursor", "pi", "qwen", "dsh", "goose"}}
+		HarnessPi, HarnessQwen, HarnessDsh, HarnessGoose, HarnessAntigravity},
+	[]string{"other", "claude-code", "codex", "opencode", "gemini-cli", "copilot-cli", "cursor", "pi", "qwen", "dsh", "goose", "antigravity"}}
 
 func (h Harness) String() string { return harnesses.name(h) }
 
@@ -406,11 +408,34 @@ const (
 	SubjectMembership SubjectType = 6
 	SubjectToken      SubjectType = 7
 	SubjectLock       SubjectType = 8
+	SubjectWebhook    SubjectType = 9
 )
 
 var subjectTypes = names[SubjectType]{"subject_type",
-	[]SubjectType{SubjectCard, SubjectNote, SubjectProject, SubjectAgent, SubjectMembership, SubjectToken, SubjectLock},
-	[]string{"card", "note", "project", "agent", "membership", "token", "lock"}}
+	[]SubjectType{SubjectCard, SubjectNote, SubjectProject, SubjectAgent, SubjectMembership, SubjectToken, SubjectLock, SubjectWebhook},
+	[]string{"card", "note", "project", "agent", "membership", "token", "lock", "webhook"}}
+
+// WebhookPreset chooses how an outbound webhook formats its HTTP body.
+type WebhookPreset int16
+
+// WebhookPreset values.
+const (
+	PresetGeneric  WebhookPreset = 1
+	PresetSlack    WebhookPreset = 2
+	PresetDiscord  WebhookPreset = 3
+	PresetTelegram WebhookPreset = 4
+	PresetNtfy     WebhookPreset = 5
+	PresetCustom   WebhookPreset = 6
+)
+
+var webhookPresets = names[WebhookPreset]{"preset",
+	[]WebhookPreset{PresetGeneric, PresetSlack, PresetDiscord, PresetTelegram, PresetNtfy, PresetCustom},
+	[]string{"generic", "slack", "discord", "telegram", "ntfy", "custom"}}
+
+func (p WebhookPreset) String() string { return webhookPresets.name(p) }
+
+// ParseWebhookPreset reads a webhook preset name.
+func ParseWebhookPreset(s string) (WebhookPreset, error) { return webhookPresets.parse(s) }
 
 func (t SubjectType) String() string { return subjectTypes.name(t) }
 

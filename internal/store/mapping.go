@@ -177,13 +177,81 @@ func projectFromRow(r sqlcgen.Project) domain.Project {
 	}
 }
 
+type gitInfoJSON struct {
+	BaseCommit   string             `json:"bc,omitempty"`
+	HeadCommit   string             `json:"hc,omitempty"`
+	CommitCount  int                `json:"cc,omitempty"`
+	Additions    int                `json:"add,omitempty"`
+	Deletions    int                `json:"del,omitempty"`
+	FilesTouched []string           `json:"ft,omitempty"`
+	Links        []externalLinkJSON `json:"ln,omitempty"`
+}
+
+type externalLinkJSON struct {
+	Kind  string `json:"k"`
+	URL   string `json:"u"`
+	Label string `json:"l,omitempty"`
+}
+
+func marshalGitInfo(g *domain.GitInfo) []byte {
+	if g == nil || g.Empty() {
+		return nil
+	}
+	j := gitInfoJSON{
+		BaseCommit:   g.BaseCommit,
+		HeadCommit:   g.HeadCommit,
+		CommitCount:  g.CommitCount,
+		Additions:    g.Additions,
+		Deletions:    g.Deletions,
+		FilesTouched: g.FilesTouched,
+	}
+	if len(g.Links) > 0 {
+		j.Links = make([]externalLinkJSON, len(g.Links))
+		for i, l := range g.Links {
+			j.Links[i] = externalLinkJSON{Kind: l.Kind, URL: l.URL, Label: l.Label}
+		}
+	}
+	raw, _ := json.Marshal(j)
+	return raw
+}
+
+func unmarshalGitInfo(raw []byte) *domain.GitInfo {
+	if len(raw) == 0 {
+		return nil
+	}
+	var j gitInfoJSON
+	if err := json.Unmarshal(raw, &j); err != nil {
+		return nil
+	}
+	g := &domain.GitInfo{
+		BaseCommit:   j.BaseCommit,
+		HeadCommit:   j.HeadCommit,
+		CommitCount:  j.CommitCount,
+		Additions:    j.Additions,
+		Deletions:    j.Deletions,
+		FilesTouched: j.FilesTouched,
+	}
+	if len(j.Links) > 0 {
+		g.Links = make([]domain.ExternalLink, len(j.Links))
+		for i, l := range j.Links {
+			g.Links[i] = domain.ExternalLink{Kind: l.Kind, URL: l.URL, Label: l.Label}
+		}
+	}
+	if g.Empty() {
+		return nil
+	}
+	return g
+}
+
 func cardFromRow(r sqlcgen.Card) domain.Card {
 	c := domain.Card{
 		ID: domain.ID(r.ID), OrgID: domain.ID(r.OrgID), ProjectID: domain.ID(r.ProjectID), Number: r.Number,
 		ParentID: domainIDPtr(r.ParentID), Kind: domain.CardKind(r.Kind), Status: domain.Status(r.Status),
 		Priority: domain.Priority(r.Priority), Title: r.Title, Body: r.Body,
 		Assignee: actorFromCols(r.AssigneeKind, r.AssigneeID), CreatedBy: actor(r.CreatedByKind, r.CreatedByID),
-		ClosedAt: r.ClosedAt, Version: r.Version, PageBytes: int(r.PageBytes), CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+		ClosedAt: r.ClosedAt, Version: r.Version, PageBytes: int(r.PageBytes), Verify: r.Verify,
+		AttachmentCount: int(r.AttachmentCount), Git: unmarshalGitInfo(r.GitInfo),
+		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 	}
 	if r.DropReason != nil {
 		c.DropReason = domain.DropReason(*r.DropReason)
@@ -237,6 +305,7 @@ type cardCols struct {
 	behalfKeptAt   *time.Time
 	behalfReason   *string
 	behalfSession  *string
+	gitInfo        []byte
 }
 
 func cardToCols(c domain.Card) cardCols {
@@ -247,6 +316,7 @@ func cardToCols(c domain.Card) cardCols {
 	}
 	out.choices = []string{}
 	out.branch, out.lane = optText(c.Branch), optText(c.Lane)
+	out.gitInfo = marshalGitInfo(c.Git)
 	if b := c.Behalf; b != nil {
 		out.behalfUserID, out.behalfAgentID, out.behalfKeptAt = new(int64(b.For)), new(int64(b.By)), b.KeptAt
 		out.behalfReason, out.behalfSession = optText(b.Reason), optText(b.Session)

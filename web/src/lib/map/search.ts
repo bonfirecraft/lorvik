@@ -8,7 +8,8 @@ export function matchNodes(nodes: PlacedNode[], search: string): string[] {
   return nodes
     .filter((n) => {
       if (n.group) return matches(n.group)
-      if (n.kind === 'card' || n.kind === 'story') return matches(n.card!)
+      if (n.kind === 'story') return matches(n.card!) || (!!n.story?.verify && matches(n.story.verify))
+      if (n.kind === 'card') return matches(n.card!)
       return n.kind === 'note' && matches({ title: n.note!.title })
     })
     .map((n) => n.id)

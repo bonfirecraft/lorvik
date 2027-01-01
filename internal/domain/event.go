@@ -99,6 +99,11 @@ const (
 	// EventUserDeleted: a person deleted their own account. One per org they
 	// were a member of, the person as actor and subject; no payload.
 	EventUserDeleted EventType = 102
+
+	// Webhook configuration changes (admin-limited audience).
+	EventWebhookCreated EventType = 110
+	EventWebhookUpdated EventType = 111
+	EventWebhookDeleted EventType = 112
 )
 
 var eventTypes = names[EventType]{"type",
@@ -115,6 +120,7 @@ var eventTypes = names[EventType]{"type",
 		EventIdentityLinked, EventIdentityUnlinked, EventIdentitySignInFailed, EventIdentitySignInRefused,
 		EventAgentRestored, EventAgentRemoved,
 		EventUserDeleted,
+		EventWebhookCreated, EventWebhookUpdated, EventWebhookDeleted,
 	},
 	[]string{
 		"card.created", "card.updated", "card.status_changed", "card.claimed", "card.released",
@@ -129,6 +135,7 @@ var eventTypes = names[EventType]{"type",
 		"identity.linked", "identity.unlinked", "identity.signin_failed", "identity.signin_refused",
 		"agent.restored", "agent.removed",
 		"user.deleted",
+		"webhook.created", "webhook.updated", "webhook.deleted",
 	}}
 
 func (t EventType) String() string { return eventTypes.name(t) }
@@ -149,6 +156,7 @@ var limitedEvents = []EventType{
 	EventMembershipInvited, EventMembershipRequested,
 	EventIdentityLinked, EventIdentityUnlinked, EventIdentitySignInFailed, EventIdentitySignInRefused,
 	EventTokenRotated, EventTokenReuseDetected,
+	EventWebhookCreated, EventWebhookUpdated, EventWebhookDeleted,
 }
 
 // LimitedEventTypes lists the audience-limited event types.

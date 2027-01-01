@@ -3,30 +3,39 @@ import { computed, ref, watch } from 'vue'
 import KindBadge from '../KindBadge.vue'
 import ErrorBanner from '../ErrorBanner.vue'
 import StatusBadge from '../StatusBadge.vue'
+import StoryGateBar from './StoryGateBar.vue'
+import { useAction } from '../../composables/useAction'
 import { MAX_PAGE, allPages, api } from '../../lib/api'
 import { auth } from '../../lib/auth'
 import { STATUS_ORDER, awaitsHuman, decisionWord, isClosed } from '../../lib/cards'
-import { canHumanIn } from '../../lib/roles'
-import type { Card, CardBrief, CardStatus } from '../../lib/types'
+import { canHumanIn, canIn } from '../../lib/roles'
+import type { Card, CardBrief } from '../../lib/types'
 
 // Progress, children and the fold of a story; the slot, its picture, comes before them. Children are read with
 // ?parent=N so decisions and questions are included at every status.
 const props = defineProps<{ card: Card }>()
-
+const emit = defineEmits<{ changed: [] }>()
 
 const children = ref<CardBrief[]>([])
 const error = ref<unknown>(null)
+const reportingBug = ref(false)
+const bugTitle = ref('')
+const bugBody = ref('')
+const { busy: bugBusy, error: bugError, run: runBug } = useAction()
 
 const percent = computed(() => {
   const p = props.card.progress
   return p && p.total ? Math.round((p.done / p.total) * 100) : 0
 })
 const groups = computed(() =>
-  STATUS_ORDER.map((s) => ({ status: s, items: children.value.filter((c) => c.status === s) })).filter((g) => g.items.length),
+  STATUS_ORDER.map((s) => ({ status: s, items: children.value.filter((c) => !c.verify && c.status === s) })).filter((g) => g.items.length),
 )
 const decisions = computed(() => children.value.filter((c) => c.kind === 'decision'))
 const openQuestions = computed(() => children.value.filter((c) => c.kind === 'question' && !isClosed(c.status)))
 const canAct = computed(() => canHumanIn(props.card.project, 'reviewer'))
+const canFileBug = computed(() => canIn(props.card.project, 'member'))
+const storyClosed = computed(() => isClosed(props.card.status))
+const followUpBugs = computed(() => (props.card.links ?? []).filter((l) => l.kind === 'fixes' && l.direction === 'in'))
 const waitingOn = computed(() => children.value.filter((c) => awaitsHuman(c, canAct.value ? auth.me?.actor : c.assignee)))
 
 async function load(): Promise<void> {
@@ -36,6 +45,29 @@ async function load(): Promise<void> {
   } catch (e) {
     error.value = e
   }
+}
+
+function onGateChanged(): void {
+  void load()
+  emit('changed')
+}
+
+async function submitBug(): Promise<void> {
+  if (!bugTitle.value.trim()) return
+  await runBug(async () => {
+    const created = await api.createCard(props.card.project, {
+      kind: 'task',
+      title: bugTitle.value.trim(),
+      body: bugBody.value.trim() || undefined,
+      priority: 'high',
+      status: 'ready',
+    })
+    await api.linkCards(props.card.project, created.number, { kind: 'fixes', to: props.card.number })
+    bugTitle.value = ''
+    bugBody.value = ''
+    reportingBug.value = false
+    emit('changed')
+  })
 }
 
 watch(() => [props.card.project, props.card.number, props.card.version], () => void load(), { immediate: true })
@@ -64,6 +96,33 @@ watch(() => [props.card.project, props.card.number, props.card.version], () => v
         <div class="h-full bg-fg" :style="{ width: `${percent}%` }"></div>
       </div>
       <p class="mt-1 text-sm"><span class="font-semibold">{{ card.progress.done }}</span> <span class="text-muted">of {{ card.progress.total }} done</span></p>
+    </section>
+
+    <StoryGateBar :story="card" :children="children" @changed="onGateChanged" />
+
+    <section v-if="storyClosed || followUpBugs.length" class="panel space-y-2 p-3" aria-label="Bugs and follow-ups">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="h2 mb-0">Bugs &amp; Follow-ups ({{ followUpBugs.length }})</h2>
+        <button v-if="canFileBug && !reportingBug" type="button" class="btn" @click="reportingBug = true">Report bug</button>
+      </div>
+      <p v-if="!followUpBugs.length && !reportingBug" class="meta">No post-delivery bugs filed against this story.</p>
+      <ul v-if="followUpBugs.length" class="space-y-1">
+        <li v-for="b in followUpBugs" :key="`${b.project ?? card.project}-${b.number}`" class="flex flex-wrap items-center gap-2 text-sm">
+          <router-link class="lnk" :to="{ name: 'card', params: { slug: b.project ?? card.project, number: b.number } }">
+            <span class="ident">#{{ b.number }}</span> {{ b.title }}
+          </router-link>
+          <StatusBadge :status="b.status" />
+        </li>
+      </ul>
+      <form v-if="reportingBug" class="space-y-2 border-t border-line pt-2" @submit.prevent="submitBug">
+        <input v-model="bugTitle" class="field" placeholder="Bug summary" required maxlength="200" :disabled="bugBusy" />
+        <textarea v-model="bugBody" class="field" rows="3" placeholder="Steps to reproduce or expected vs actual (optional)" :disabled="bugBusy"></textarea>
+        <ErrorBanner :error="bugError" />
+        <div class="flex gap-2">
+          <button type="submit" class="btn btn-primary" :disabled="bugBusy || !bugTitle.trim()">File bug linked to #{{ card.number }}</button>
+          <button type="button" class="btn btn-quiet" @click="reportingBug = false">Cancel</button>
+        </div>
+      </form>
     </section>
 
     <section v-if="openQuestions.length">

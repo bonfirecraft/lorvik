@@ -138,8 +138,17 @@ func TestClosedStoryIsClosed(t *testing.T) {
 	e.problem(userSecret, http.MethodPatch, cardPathOf(spare.Number, ""), apitypes.UpdateCard{Version: spare.Version, Parent: &s.Number}, http.StatusConflict)
 	e.problem(userSecret, http.MethodPatch, cardPathOf(a.Number, ""), apitypes.UpdateCard{Version: e.show(userSecret, a.Number).Version, Parent: new(int64(0))}, http.StatusConflict)
 	e.moveFails(userSecret, a.Number, apitypes.TransitionCard{Status: "ready"}, http.StatusConflict)
-	e.moveFails(userSecret, s.Number, apitypes.TransitionCard{Status: "ready"}, http.StatusConflict)
+	e.moveFails(agentSecret, s.Number, apitypes.TransitionCard{Status: "ready"}, http.StatusForbidden)
+	e.moveFails(memberSecret, s.Number, apitypes.TransitionCard{Status: "ready"}, http.StatusForbidden)
 	e.moveFails(userSecret, s.Number, apitypes.TransitionCard{Status: "working"}, http.StatusConflict)
+
+	reopened := e.move(userSecret, s.Number, apitypes.TransitionCard{Status: "ready"})
+	if reopened.Status != "ready" || reopened.Fold != nil {
+		t.Errorf("reopened story = %+v, want ready with fold cleared", reopened)
+	}
+	if childAfter := e.show(userSecret, a.Number); childAfter.Fold != nil {
+		t.Errorf("child fold after story reopen = %+v, want nil", childAfter.Fold)
+	}
 }
 
 func TestDroppingAStoryCascadesOnlyWhenAsked(t *testing.T) {

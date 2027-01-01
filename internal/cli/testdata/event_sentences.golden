@@ -87,5 +87,8 @@ identity.unlinked        ana unlinked GitHub account ana-gh from their account
 identity.signin_failed   a wrong password was entered for ana's login
 identity.signin_refused  repeated wrong passwords were entered for ana's login, up to a sign-in limit; tries over it are refused for now
 user.deleted             ana deleted their account
+webhook.created          ana created webhook "ops-slack"
+webhook.updated          ana updated webhook "ops-slack"
+webhook.deleted          ana deleted webhook "ops-slack"
 card.frobbed             ana card.frobbed #42
 widget.spun              claude-code (agent) widget.spun widget:77

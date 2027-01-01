@@ -48,8 +48,8 @@ func TestCanTransition(t *testing.T) {
 		{KindStory, StatusWaiting, StatusWorking, false},
 		{KindStory, StatusBacklog, StatusWorking, false},
 		{KindStory, StatusWorking, StatusReady, true},
-		{KindStory, StatusDone, StatusReady, false}, // closed is closed
-		{KindStory, StatusDropped, StatusReady, false},
+		{KindStory, StatusDone, StatusReady, true}, // human-reviewer reopen escape hatch
+		{KindStory, StatusDropped, StatusReady, true},
 
 		{KindDecision, StatusReady, StatusDone, true}, // accepted
 		{KindDecision, StatusReady, StatusDropped, true},
@@ -528,9 +528,12 @@ func TestStoryRules(t *testing.T) {
 	if (&Card{Kind: KindTask, Status: StatusReady}).WorkBegan(t0) {
 		t.Error("only a story follows its children")
 	}
-	closed := &Card{Kind: KindStory, Status: StatusDone}
-	if err := closed.Transition(StatusReady, DropNone, t0); !errors.Is(err, ErrInvalidTransition) {
-		t.Errorf("reopening a story = %v, want ErrInvalidTransition", err)
+	closed := &Card{Kind: KindStory, Status: StatusDone, Fold: &Fold{Into: "docs/a.md", At: t0, By: alice}}
+	if err := closed.Transition(StatusReady, DropNone, t0); err != nil {
+		t.Errorf("reopening a story = %v, want nil", err)
+	}
+	if closed.Fold != nil || closed.ClosedAt != nil || closed.Status != StatusReady {
+		t.Errorf("reopened story state: status=%s fold=%+v closed=%v", closed.Status, closed.Fold, closed.ClosedAt)
 	}
 }
 

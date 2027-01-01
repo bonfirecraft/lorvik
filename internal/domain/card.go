@@ -140,6 +140,13 @@ type Card struct {
 	// Lane names a resource that cannot take two concurrent edits; empty when
 	// unset. Only one card per lane is handed out while another is working.
 	Lane string
+	// Verify marks a story child task as the story's verification gate; it
+	// implicitly waits for all non-verify sibling tasks to settle.
+	Verify bool
+	// Git holds optional forge-agnostic Git metadata captured by the CLI or agent.
+	Git *GitInfo
+	// AttachmentCount is the number of image attachments on this card.
+	AttachmentCount int
 	// Behalf is set while the card stands as an agent settled it for a
 	// person; a person settling it again clears it.
 	Behalf *Behalf
@@ -170,16 +177,15 @@ var transitions = map[Status][]Status{
 	StatusDropped: {StatusReady},
 }
 
-// storyTransitions is the table without the reopen edges: a closed story is
-// closed, and related later work is a new story. A story closes from ready and
-// waiting as well as working: it only goes working (WorkBegan, never by hand)
-// when a task or question child starts, so one whose children are decisions, or were settled by humans
-// without being started, would otherwise never close.
+// storyTransitions mirrors story lifecycle edges. Reopening a closed story
+// is gated by the service to human reviewers (agents are refused).
 var storyTransitions = map[Status][]Status{
 	StatusBacklog: transitions[StatusBacklog],
 	StatusReady:   {StatusBacklog, StatusWaiting, StatusDropped, StatusDone},
 	StatusWorking: transitions[StatusWorking],
 	StatusWaiting: {StatusReady, StatusDropped, StatusDone},
+	StatusDone:    {StatusReady},
+	StatusDropped: {StatusReady},
 }
 
 // decisionTransitions: proposed (ready) is accepted (done) or rejected
@@ -248,6 +254,12 @@ func (c Card) Validate() error {
 		errs = append(errs, invalid("parent_id", "a card cannot be its own parent"))
 	}
 	errs = append(errs, ValidateBranch(c.Branch), ValidateLane(c.Lane))
+	if c.Verify && (c.Kind != KindTask || c.ParentID == nil) {
+		errs = append(errs, invalid("verify", "only a task inside a story can be a verification gate"))
+	}
+	if c.Git != nil {
+		errs = append(errs, c.Git.Validate())
+	}
 	if c.Kind == KindQuestion && c.Question != nil && len(c.Question.Choices) == 1 {
 		errs = append(errs, invalid("choices", "give at least two choices or none"))
 	}
@@ -292,6 +304,7 @@ func (c *Card) Transition(to Status, reason DropReason, now time.Time) error {
 	} else {
 		c.ClosedAt = nil
 		c.ClosingNote = ""
+		c.Fold = nil
 	}
 	c.UpdatedAt = now
 	return nil

@@ -88,8 +88,19 @@ const grid = computed(() => {
   background: color-mix(in oklch, var(--color-panel) 62%, transparent); transition: opacity 140ms;
   box-shadow: inset 0 3px 0 var(--c);
 }
-.map-story-head { display: block; padding: 10px 14px 0 14px; text-decoration: none; color: var(--color-fg); border-radius: 10px 10px 0 0; }
-.map-story-head:hover .truncate { text-decoration: underline; text-underline-offset: 3px; }
+.map-story-head { display: block; padding: 10px 14px 0 14px; color: var(--color-fg); border-radius: 10px 10px 0 0; }
+.map-story-link { text-decoration: none; color: var(--color-fg); border-radius: var(--radius-control); }
+.map-story-link:hover .map-story-title { text-decoration: underline; text-underline-offset: 3px; }
+.map-verify-gate {
+  display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 7px; font-size: 12px; line-height: 1;
+  color: var(--color-fg); text-decoration: none; border-radius: 999px;
+  border: 1px dashed color-mix(in oklch, var(--vc) 58%, var(--color-line));
+  background: color-mix(in oklch, var(--vc) 12%, var(--color-sunken));
+  transition: border-color 120ms, background-color 120ms;
+}
+.map-verify-gate:hover { border-style: solid; border-color: var(--color-fg); background: color-mix(in oklch, var(--vc) 20%, var(--color-sunken)); }
+.map-verify-dot { width: 6px; height: 6px; border-radius: 999px; flex-shrink: 0; background: var(--vc); }
+.map-verify-gate.is-queued .map-verify-dot { background: transparent; border: 1.5px solid var(--vc); }
 .map-progress { display: inline-block; width: 72px; height: 6px; border-radius: 3px; background: var(--color-line); overflow: hidden; }
 .map-progress > span { display: block; height: 100%; background: var(--color-st-done); }
 
@@ -116,7 +127,7 @@ const grid = computed(() => {
 
 .map-dim { opacity: 0.2; }
 .map-hit { outline: 3px solid var(--color-accent); outline-offset: 2px; box-shadow: 0 0 0 7px color-mix(in oklch, var(--color-accent) 22%, transparent); }
-.map-card:focus-visible, .map-note:focus-visible, .map-story-head:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.map-card:focus-visible, .map-note:focus-visible, .map-story-link:focus-visible, .map-verify-gate:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
 .map-edge { transition: opacity 140ms; }
 /* Nodes glide to a new layout (GLIDE_MS in useMapLayout); the lines are routed to the final places, so they fade out while the cards move and back in after. */
@@ -140,6 +151,8 @@ const grid = computed(() => {
 .map-edge-relates .map-edge-line { stroke: currentColor; stroke-width: 1.3; stroke-dasharray: 7 5; opacity: 0.7; }
 .map-edge-applies { color: var(--color-question); }
 .map-edge-applies .map-edge-line { stroke: currentColor; stroke-width: 2; stroke-dasharray: 0.1 5; }
+.map-edge-fixes { color: var(--color-danger); }
+.map-edge-fixes .map-edge-line { stroke: currentColor; stroke-width: 1.6; stroke-dasharray: 5 3; }
 .map-edge-duplicates, .map-edge-supersedes { color: var(--color-st-dropped); }
 .map-edge-duplicates .map-edge-line, .map-edge-supersedes .map-edge-line { stroke: currentColor; stroke-width: 1.2; stroke-dasharray: 3 3; }
 .map-edge-mention { color: var(--color-accent); }

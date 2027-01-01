@@ -55,8 +55,8 @@ const STORY_MOVES: Record<CardStatus, CardStatus[]> = {
   ready: ['backlog', 'waiting', 'dropped', 'done'],
   working: ['ready', 'waiting', 'done', 'dropped'],
   waiting: ['ready', 'dropped', 'done'],
-  done: [],
-  dropped: [],
+  done: ['ready'],
+  dropped: ['ready'],
 }
 const DECISION_MOVES: Record<CardStatus, CardStatus[]> = {
   backlog: [],

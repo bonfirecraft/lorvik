@@ -5,10 +5,31 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
+	"sync"
 	"time"
 
 	"github.com/bonfirecraft/lorvik/internal/domain"
 )
+
+type queuedNotification struct {
+	ev      domain.Event
+	trigger string
+}
+
+// txOutboxStore wraps a transaction-scoped Store so emitSession buffers
+// outbound notifications until the outermost withTx commits.
+type txOutboxStore struct {
+	Store
+	outbox *[]queuedNotification
+}
+
+// WithTx runs fn inside a nested transaction wrapper that preserves notification buffering.
+func (t txOutboxStore) WithTx(ctx context.Context, fn func(tx Store) error) error {
+	return t.Store.WithTx(ctx, func(inner Store) error {
+		return fn(txOutboxStore{Store: inner, outbox: t.outbox})
+	})
+}
 
 // Service implements the API semantics on top of a Store. Handlers parse
 // requests and call it; it owns transactions, events, permission checks and
@@ -26,8 +47,20 @@ type Service struct {
 	limits *signInLimits
 	// aside runs work the request must not wait for. Tests run it inline.
 	aside func(func())
+	// notifyAside dispatches outbound webhooks and Web Push after an event.
+	notifyAside func(func())
+	notifyMu    sync.RWMutex
+	notifyCtx   context.Context
+	notifyWG    sync.WaitGroup
 	// chats records that a chat is in use; the API's authenticator sets it.
 	chats chatSeen
+	// Notification settings.
+	publicURL             string
+	vapidPub              string
+	vapidPriv             string
+	vapidSubject          string
+	allowInsecureWebhooks bool
+	outboundClient        *http.Client
 }
 
 // NewService builds a Service. now may be nil for time.Now; ids may be nil
@@ -39,8 +72,53 @@ func NewService(store Store, ids *domain.IDGen, now func() time.Time, logger *sl
 	if ids == nil {
 		ids, _ = domain.NewIDGen(-1, now) // a random node never fails
 	}
-	return &Service{store: store, ids: ids, now: now, logger: logger, hub: newHub(), limits: newSignInLimits(now, logger),
-		aside: func(f func()) { go f() }}
+	s := &Service{
+		store: store, ids: ids, now: now, logger: logger, hub: newHub(), limits: newSignInLimits(now, logger),
+		aside:          func(f func()) { go f() },
+		notifyCtx:      context.Background(),
+		vapidSubject:   "mailto:admin@lorvik.local",
+		outboundClient: outboundHTTPClient(false),
+	}
+	s.notifyAside = func(f func()) { s.notifyWG.Go(f) }
+	return s
+}
+
+func (s *Service) setNotifyContext(ctx context.Context) {
+	s.notifyMu.Lock()
+	s.notifyCtx = ctx
+	s.notifyMu.Unlock()
+}
+
+func (s *Service) getNotifyContext() context.Context {
+	s.notifyMu.RLock()
+	ctx := s.notifyCtx
+	s.notifyMu.RUnlock()
+	if ctx == nil {
+		return context.Background()
+	}
+	return ctx
+}
+
+// withTx runs fn in a database transaction and dispatches any outbound
+// notifications emitted inside it only after the transaction commits.
+// Retried attempts clear the buffered outbox so notifications never fire for
+// rolled-back or superseded attempts.
+func (s *Service) withTx(ctx context.Context, fn func(tx Store) error) error {
+	var outbox []queuedNotification
+	err := s.store.WithTx(ctx, func(tx Store) error {
+		outbox = outbox[:0]
+		return fn(txOutboxStore{Store: tx, outbox: &outbox})
+	})
+	if err != nil {
+		return err
+	}
+	if s.notifyAside != nil {
+		for _, q := range outbox {
+			ev, trig := q.ev, q.trigger
+			s.notifyAside(func() { s.dispatchNotifications(ev, trig) })
+		}
+	}
+	return nil
 }
 
 func (s *Service) principal(ctx context.Context) (Principal, error) {
@@ -160,6 +238,13 @@ func (s *Service) emitSession(ctx context.Context, tx Store, actor domain.ActorR
 		return fmt.Errorf("append %s event: %w", typ, err)
 	}
 	s.hub.wake(orgID)
+	if trig := notificationTriggerFor(ev); trig != "" && s.notifyAside != nil {
+		if wrapped, ok := tx.(txOutboxStore); ok {
+			*wrapped.outbox = append(*wrapped.outbox, queuedNotification{ev: ev, trigger: trig})
+		} else {
+			s.notifyAside(func() { s.dispatchNotifications(ev, trig) })
+		}
+	}
 	return nil
 }
 
@@ -195,6 +280,10 @@ func tokenSubject(id domain.ID) domain.Subject {
 
 func lockSubject(l domain.Lock) domain.Subject {
 	return domain.Subject{Type: domain.SubjectLock, ID: l.ID}
+}
+
+func webhookSubject(id domain.ID) domain.Subject {
+	return domain.Subject{Type: domain.SubjectWebhook, ID: id}
 }
 
 // emitStatusChanged records a card's move from one status to the one it now

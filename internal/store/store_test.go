@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
@@ -22,6 +23,7 @@ var (
 	testStore  *Store
 	skipReason string
 	gen        *domain.IDGen
+	sqliteTest bool
 )
 
 func TestMain(m *testing.M) {
@@ -29,19 +31,31 @@ func TestMain(m *testing.M) {
 }
 
 func run(m *testing.M) int {
-	url := os.Getenv("LORVIK_TEST_DATABASE_URL")
-	if url == "" {
-		url = defaultTestDatabaseURL
+	url, cleanup, err := testDatabaseURL()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "create test database path: %v\n", err)
+		return 1
 	}
-	url = withPoolSize(url, 3*runtime.GOMAXPROCS(0))
+	defer cleanup()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	st, err := Open(ctx, url)
 	if err != nil {
+		if sqliteTest {
+			fmt.Fprintf(os.Stderr, "open SQLite test database: %v\n", err)
+			return 1
+		}
 		skipReason = fmt.Sprintf("test database unavailable: %v", err)
 		return m.Run()
 	}
 	defer st.Close()
+	if st.sqlite != nil {
+		// The behavioural suite has many t.Parallel tenants. A small pool keeps
+		// contention representative without letting queued SQLite writers grow
+		// without bound behind the one write lock.
+		st.sqlite.SetMaxOpenConns(4)
+		st.sqlite.SetMaxIdleConns(4)
+	}
 	if err := st.Migrate(ctx); err != nil {
 		fmt.Fprintf(os.Stderr, "migrate test database: %v\n", err)
 		return 1
@@ -53,6 +67,25 @@ func run(m *testing.M) int {
 	}
 	testStore = st
 	return m.Run()
+}
+
+// testDatabaseURL makes SQLite test runs independent from Postgres and from
+// each other. The database is file-backed because a connection pool would
+// otherwise give each :memory: connection an empty database.
+func testDatabaseURL() (string, func(), error) {
+	if os.Getenv("LORVIK_TEST_SQLITE") == "1" {
+		sqliteTest = true
+		dir, err := os.MkdirTemp("", "lorvik-sqlite-integration-")
+		if err != nil {
+			return "", func() {}, err
+		}
+		return "sqlite:" + filepath.Join(dir, "lorvik.sqlite"), func() { _ = os.RemoveAll(dir) }, nil
+	}
+	url := os.Getenv("LORVIK_TEST_DATABASE_URL")
+	if url == "" {
+		url = defaultTestDatabaseURL
+	}
+	return withPoolSize(url, 3*runtime.GOMAXPROCS(0)), func() {}, nil
 }
 
 // withPoolSize sets the shared pool's size unless the URL already does. A race
@@ -168,6 +201,9 @@ func (e *env) event(t *testing.T, actor domain.ActorRef, projectID *domain.ID, t
 // server, a live lorvikd's included, can briefly hold back a committed event.
 func (e *env) eventsVisible(t *testing.T) {
 	t.Helper()
+	if e.st.sqlite != nil {
+		return
+	}
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	for {

@@ -15,6 +15,7 @@ const LINES = [
   { kind: 'blocks', label: 'Blocks: the arrow points at the blocked card' },
   { kind: 'relates', label: 'Relates to' },
   { kind: 'applies', label: 'Decision applies to' },
+  { kind: 'fixes', label: 'Bug fixes delivered story or card' },
   { kind: 'duplicates', label: 'Duplicates or supersedes' },
   { kind: 'mention', label: 'Note mentions the card' },
 ]
@@ -32,7 +33,7 @@ const LINES = [
         <li v-for="l in LINES" :key="l.kind" class="flex items-center gap-2">
           <svg class="map-edge" :class="`map-edge-${l.kind}`" width="40" height="10" viewBox="0 0 40 10" aria-hidden="true">
             <path d="M2 5 H32" class="map-edge-line" />
-            <path v-if="l.kind === 'blocks'" d="M38 5 L31 1.5 V8.5Z" class="map-edge-head" />
+            <path v-if="l.kind === 'blocks' || l.kind === 'applies' || l.kind === 'fixes'" d="M38 5 L31 1.5 V8.5Z" class="map-edge-head" />
           </svg>
           {{ l.label }}
         </li>

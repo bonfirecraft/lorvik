@@ -35,6 +35,7 @@ const { busy, error: actionError, run } = useAction()
 
 const total = computed(() => items.value.length + requests.value.length)
 const globalSlug = computed(() => globalProjectSlug())
+const hasOtherProjects = computed(() => items.value.some((r) => r.slug !== props.slug))
 
 // Accepting and rejecting need a human reviewer; the server enforces it.
 function canDecide(slug: string): boolean {
@@ -151,7 +152,16 @@ watch(() => props.slug, () => void load())
 
 <template>
   <section v-if="total || error || requestsError || actionError" :class="total ? 'needs-frame' : ''" aria-label="Awaiting you">
-    <h2 v-if="total" class="needs-plate">Awaiting you <span class="font-mono">{{ total }}</span></h2>
+    <h2 v-if="total" class="needs-plate">
+      Awaiting you <span class="font-mono">{{ total }}</span>
+      <router-link
+        v-if="items.length"
+        class="plate-link ml-auto"
+        :to="{ name: 'review', query: hasOtherProjects ? { scope: 'all' } : undefined }"
+      >
+        Review deck →
+      </router-link>
+    </h2>
     <ErrorBanner :error="error" :retry="() => void load()" />
     <ErrorBanner :error="requestsError" :retry="() => void loadRequests()" />
     <ErrorBanner :error="actionError" />

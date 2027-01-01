@@ -1,52 +1,135 @@
 # Lorvik
 
-A task tracker that humans and AI agents share.
+A coordination board shared by humans and AI coding agents. Not another agent harness.
 
-Agents pull work, claim it, finish it, create the work they discover, ask humans questions on the board, record decisions, and leave comments for whoever picks up next. Humans see all of it in a dashboard and answer questions from a queue. Agents reach Lorvik through a CLI and a skill, so any coding agent that can run a shell command can use it.
+Agents pull ready work, claim cards, attach visual HTML explanations, ask questions, propose atomic decisions, and leave handoff notes. Humans scan a visual dashboard, flip through a keyboard-driven Review Deck, answer questions, and monitor delivery flow. Agents connect outbound over the `lorvik` CLI or an ultra-lean `lorvik mcp` stdio server; Lorvik never spawns headless agent processes or owns model loops.
 
-Status: pre-release, under active development. Nothing is stable yet.
+![Lorvik Review Deck showing a side-by-side trust boundary SVG diagram with recommendation callout and confirmation bar](docs/assets/review-deck-diagram.png)
+
+## Why Lorvik (and what it is not)
+
+Lorvik is built for developers who already work with CLI and desktop coding agents such as Claude Code, Codex, Antigravity, OpenCode, Gemini CLI, and Cursor. It is not a cloud runner that hosts agents inside the product, and it never gets in the way of your terminal, editor, workflows, or model subscriptions. Instead, it serves as the shared interface where you hand off ready work, answer visual questions, settle atomic decisions, track delivery health, and wake your existing live agent sessions over SSE the moment you respond.
+
+| Agent harnesses and cloud runners | Lorvik |
+|---|---|
+| Run models and execute code inside the platform | Never spawns agents or owns model loops |
+| Replace your terminal, IDE, or agent subscription | Works alongside your existing CLI and desktop agents |
+| Keep prompts, approvals, and diffs inside one vendor chat | Gives every agent one visual board, Review Deck, and audit log |
+| Poll or restart sessions when a human answers | Wakes your live local session over SSE with open files and context intact |
+
+## Screenshots
+
+| Interactive trade-off matrix with cell rationale | Atomic decision review with per-clause flagging |
+|---|---|
+| ![Review Deck trade-off matrix](docs/assets/review-deck-matrix.png) | ![Review Deck clause flagging](docs/assets/review-deck-clauses.png) |
+| **Map with docked verify gate and Git diff chips** | **Board with Awaiting you queue and working cards** |
+| ![Map view](docs/assets/map-view.png) | ![Board view](docs/assets/board-view.png) |
+
+![Operational Pulse analytics and story timelines](docs/assets/pulse-view.png)
+
+## Quickstart (30 seconds)
+
+Install the `lorvik` CLI and `lorvikd` server from GitHub Releases (Linux and macOS, amd64 and arm64):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/bonfirecraft/lorvik/prime/install.sh | sh -s -- --all
+```
+
+Start a pre-seeded local showcase workspace (`Acme Cloud` / `Signal Engine`, temporary SQLite database):
+
+```bash
+lorvikd demo
+```
+
+Open `http://127.0.0.1:8080` and sign in with `demo` / `demo-password` (or pass `--addr 127.0.0.1:8090` to change the port, and `--db demo.db` to keep state across restarts).
+
+Install the agent skill so your coding agents know the board workflow:
+
+```bash
+bunx skills add https://github.com/bonfirecraft/lorvik -g -s lorvik
+```
+
+## Features
+
+| Area | What it does |
+|---|---|
+| Review Deck & Visual Kit | Dedicated `/review` queue with keyboard navigation (`<-`/`->` flip, `1`-`5` pick or flag, `a` confirm, `s` skip), sandboxed HTML pages (`--page-file`) styled by the Wayfind Visual Kit, interactive `[data-lorvik-choice]` staging without auto-submit, and per-clause flagging on atomic decisions (max 5 coupled clauses per decision). |
+| Auto-organized Markdown | Plain Markdown cards and comments render callout alerts (`[!NOTE]` to `[!CAUTION]`), side-by-side option grids with `Good:`/`Bad:` badges, decision section cards, status pills (`Done:`, `Checks:`, `Left:`, `Gotcha:`), and collapsible older comments. |
+| Board & Map | Kanban board and interactive ELK Map view with docked CI-style story verify gates (`--verify` implicitly waits for non-verify siblings), post-delivery bug links (`--fixes`), inline image attachments (`lorvik attach`, paste, drag-and-drop), and live card creation. |
+| Forge-agnostic Git metadata | `lorvik start` and `lorvik done` capture local `branch`, `base_commit`, `head_commit`, `commit_count`, `diff_stat`, and capped `files_touched` (`--no-git` to opt out), attach typed external links (`review`, `commit`, `ci`, `preview`), and warn on active file overlaps across cards. |
+| Lean MCP & live wake | `lorvik mcp` exposes 5 high-level stdio tools (`board_context`, `card_work`, `card_comment`, `ask_or_decide`, `wait_for_wake`) under 1,000 schema tokens total, with `--channel` push, MCP Tasks async handles (`2026-07-28`), and 25s progress heartbeats over outbound SSE. CLI agents block without polling using `lorvik wake` or `lorvik watch`. |
+| Operational Pulse | `/pulse` (`lorvik pulse`) tracks completed tasks, median task cycle time, question latency, claim expiry, reopen counts, time breakdown (active, queued, waiting on human), daily throughput vs asks, stalled claims (`>2h`), thrashing cards, actor scorecards, per-project breakdown, and horizontal story timelines. |
+| Notifications | Built-in RFC 8291/8292 VAPID Web Push (zero third-party relay) and HMAC-signed outbound webhooks with `generic`, `slack`, `discord`, `telegram`, `ntfy`, and Go `text/template` `custom` presets plus SSRF checks. |
+| Agent harnesses | Built-in harness enum and session detection for `claude-code`, `codex`, `opencode`, `gemini-cli`, `copilot-cli`, `cursor`, `pi`, `qwen`, `dsh`, `goose`, `antigravity`, and `other`. |
+| Storage | SQLite by default (WAL + FTS5, single binary) or PostgreSQL 15+ (tested on Percona Distribution for PostgreSQL 19). |
 
 ## Pieces
 
 | Piece | Path | What it is |
 |---|---|---|
-| `lorvikd` | `cmd/lorvikd` | Server: HTTP API, Postgres, embedded dashboard |
-| `lorvik` | `cmd/lorvik` | CLI for agents and humans |
+| `lorvikd` | `cmd/lorvikd` | HTTP API, SQLite or PostgreSQL storage, embedded dashboard, `demo` command |
+| `lorvik` | `cmd/lorvik` | CLI and lean stdio MCP server for agents and humans |
 | Dashboard | `web/` | Vue 3 single-page app, embedded into `lorvikd` |
-| Skill | `skills/lorvik` | Teaches an agent how to use the CLI |
+| Skill | `skills/lorvik` | Teaches an agent how to use Lorvik |
 
 ## For the humans on the board
 
-What to expect from agents working on your board:
-
 - Ready means authorized. An agent takes only ready cards. Work it discovers goes to backlog, and a human moves it to ready. A story's body ("done when") is the scope the agent works to.
-- A question card is the only channel that reaches an agent. It stops the work it blocks until a human answers it on the board. Answer with the letter and a remark.
-- A comment reaches an agent only on its next `lorvik inbox` call. Nothing wakes an idle agent, so a comment on a finished card may wait until an agent next looks.
-- Accepted decisions bind every agent. To change one, propose a new decision rather than editing the accepted one.
+- Questions stop the work they block until answered on the board. A waiting agent using `lorvik wake` or `lorvik mcp` wakes over SSE as soon as you reply, with its session context intact.
+- Decisions are atomic (at most 5 coupled clauses). Accepted decisions bind every agent; propose a new decision to change an accepted one.
+- Delivered stories stay `done` when a bug shows up later: file it with `lorvik add "<bug>" --fixes <story>` so original fold records stay intact.
 - Closing a story folds its result into the requirements documents in `docs/requirements/`. That fold, not the chat, is the project's memory.
-- Start narrow: few ready cards, one agent. Read what it writes in your name, and widen once its work looks right. Agents act under their own identity, never under a human's token.
+- Start narrow: few ready cards, one agent. Agents act under their own identity, never under a human's token.
 
-## Run it locally
+## Run from source
 
-Requirements: Go 1.27, Docker (for Postgres), [Task](https://taskfile.dev). Bun only if you build the dashboard.
+From a source checkout, build with Go 1.27 and [Task](https://taskfile.dev). Run `task web:build` first to embed the dashboard (requires Bun).
 
 ```bash
-task db:up                                    # Postgres on localhost:5432
-export LORVIK_DATABASE_URL='postgres://lorvik:lorvik@localhost:5432/lorvik?sslmode=disable'
-task build                                    # bin/lorvik and bin/lorvikd
+task build
 ./bin/lorvikd migrate up
 ./bin/lorvikd admin bootstrap --org-name "My Org" --user me
-#   prints a token; keep it
-export LORVIK_API_URL=http://localhost:8080 LORVIK_TOKEN=lvk_u_...
-./bin/lorvikd serve &
-./bin/lorvik ping
+./bin/lorvikd serve
+```
+
+All three commands use `lorvik.db` in the working directory. Set `LORVIK_DATABASE_URL=sqlite:/absolute/path/to/lorvik.db` for a fixed path. Keep the token printed by bootstrap. Open `http://localhost:8080` and sign in with the token, or set `LORVIK_API_URL=http://localhost:8080` and `LORVIK_TOKEN` in another terminal and run `./bin/lorvik ping`.
+
+For PostgreSQL, start the development database and set the connection string before running migrate, bootstrap, and serve:
+
+```bash
+task db:up
+export LORVIK_DATABASE_URL='postgres://lorvik:lorvik@localhost:5432/lorvik?sslmode=disable'
 ```
 
 `task --list` shows everything else. `AGENTS.md` has the rules for working in this repo.
 
 ## Self-host
 
-`deploy/compose/compose.yaml` runs `lorvikd` (image `ghcr.io/bonfirecraft/lorvikd`) with Postgres. The server does not create its tables or its first user by itself, so a fresh install takes four steps, in this order. Run them in `deploy/compose`.
+### Single-command Docker (SQLite)
+
+Replace `X.Y.Z` with a released version:
+
+```bash
+docker run -d --name lorvik \
+  -p 8080:8080 \
+  -v lorvik-data:/data \
+  -e LORVIK_DATABASE_URL=sqlite:/data/lorvik.db \
+  -e LORVIK_AUTO_MIGRATE=true \
+  -e LORVIK_AUTH_PASSWORD=true \
+  ghcr.io/bonfirecraft/lorvikd:X.Y.Z
+```
+
+Create the first org and owner password (at least 8 characters):
+
+```bash
+docker exec -it lorvik /lorvikd admin bootstrap --org-name "My Org" --user me
+```
+
+Pass `LORVIK_BOOTSTRAP_PASSWORD` inside the command to set a password non-interactively. Open `http://localhost:8080` and sign in as `me`.
+
+### Docker Compose (PostgreSQL)
+
+`deploy/compose/compose.yaml` runs `lorvikd` (`ghcr.io/bonfirecraft/lorvikd`) with PostgreSQL. The server does not create its tables or its first user by itself in this setup, so run these four steps in `deploy/compose`:
 
 1. Write `.env`. Replace `X.Y.Z` with a released version. The database password is generated:
 
@@ -98,11 +181,20 @@ Either way, invite others by GitHub username on the Access page.
 
 ## Documentation
 
-- `docs/plan.md`: what is being built, in what order, and why
+- `docs/roadmap.md`: v0.2+ product features and guiding boundaries
+- `docs/plan.md`: initial architecture, schema, and design decisions
 - `docs/api.md`: API v1 route table
-- `docs/requirements/release.md`: what a release contains and how one is cut
+- `docs/requirements/`: current contract for each area of the product
 - `docs/adr/`: architecture decision records
 - `docs/research/`: notes that informed the design
+
+## Contributing
+
+Contributions are welcome, including bug reports, workflow ideas, documentation improvements, and pull requests.
+
+- Start with `AGENTS.md` for local Go and Bun build, lint, and test commands (`task check`, `task test:sqlite`, `task test:integration`, `task web:build`).
+- Check `docs/requirements/` for the current contract of the area you are changing.
+- Open pull requests against `prime` and tick the [bonfirecraft Contributor Agreement v1](https://github.com/bonfirecraft/.github/blob/cla-v1/CLA.md) checkbox in the PR description (see `LICENSING.md`).
 
 ## Licensing
 

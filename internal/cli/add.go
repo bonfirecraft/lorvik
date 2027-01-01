@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -27,6 +28,8 @@ type addFlags struct {
 	supersedes int64
 	// person asks a question only a person may answer.
 	person bool
+	verify bool
+	fixes  int64
 }
 
 // createCard makes the card. queue is true for add, whose write waits in the
@@ -63,6 +66,7 @@ func (a *app) createCard(cmd *cobra.Command, title string, fl *addFlags, queue b
 	in := cardInput{
 		Kind: fl.kind, Title: title, Body: body, Page: page, Priority: fl.priority,
 		Choices: fl.choices, Blocks: fl.blocks, Lane: fl.lane, Ready: fl.ready, ForPerson: fl.person,
+		Verify: fl.verify, Fixes: fl.fixes,
 	}
 	if cmd.Flags().Changed("parent") {
 		in.Parent = &fl.parent
@@ -107,7 +111,18 @@ func (a *app) postCard(ctx context.Context, c *client.Client, slug string, in ca
 		}
 		req.Assignee = &act
 	}
-	return c.CreateCard(client.WithRequestKey(ctx, key), slug, req)
+	card, err := c.CreateCard(client.WithRequestKey(ctx, key), slug, req)
+	if err != nil {
+		return apitypes.Card{}, err
+	}
+	if in.Fixes > 0 {
+		linked, lerr := c.LinkCards(ctx, slug, card.Number, apitypes.LinkCards{Kind: "fixes", To: in.Fixes})
+		if lerr != nil {
+			return apitypes.Card{}, fmt.Errorf("created #%d, but linking fixes #%d failed: %w", card.Number, in.Fixes, lerr)
+		}
+		card = linked
+	}
+	return card, nil
 }
 
 // createAssignee resolves add's --assignee: me, user:<id>, agent:<id> or a
@@ -163,6 +178,8 @@ Examples:
 	f.StringVar(&fl.kind, "kind", "", "task (default), question, story or decision")
 	f.StringArrayVar(&fl.choices, "choice", nil, "Allowed answer for a question (repeatable)")
 	f.Int64SliceVar(&fl.blocks, "blocks", nil, "Card number this question blocks (repeatable)")
+	f.BoolVar(&fl.verify, "verify", false, "Mark as the story's verification gate task (waits for non-verify siblings)")
+	f.Int64Var(&fl.fixes, "fixes", 0, "Link this card with 'fixes' to a delivered story or card number")
 	return cmd
 }
 

@@ -38,6 +38,7 @@ var (
 		{"qwen", "QWEN_CODE_SESSION_ID"},
 		{"copilot", "COPILOT_AGENT_SESSION_ID"},
 		{"dsh", "DSH_SESSION_ID"},
+		{"antigravity", "ANTIGRAVITY_CONVERSATION_ID"},
 		// Goose's name is generic, so it is checked after every named one.
 		{"goose", "AGENT_SESSION_ID"},
 	}

@@ -12,7 +12,7 @@ import (
 )
 
 var (
-	harnesses   = []string{"other", "claude-code", "codex", "opencode", "gemini-cli", "copilot-cli", "cursor", "pi", "qwen", "dsh", "goose"}
+	harnesses   = []string{"other", "claude-code", "codex", "opencode", "gemini-cli", "copilot-cli", "cursor", "pi", "qwen", "dsh", "goose", "antigravity"}
 	agentRights = []string{"work", "ready", "triage", "answer", "decide"}
 )
 

@@ -72,7 +72,15 @@ useEventRefresh({ slug: () => '', source: () => [], match: (e) => e.type.startsW
           {{ o.label }}
         </button>
       </div>
-      <button type="button" class="btn btn-primary ml-auto" @click="adding = true"><IconPlus />New decision</button>
+      <div class="ml-auto flex items-center gap-2">
+        <router-link
+          class="btn btn-quiet"
+          :to="{ name: 'review', query: scope === 'all' ? { kind: 'decision', scope: 'all' } : { kind: 'decision' } }"
+        >
+          Review deck
+        </router-link>
+        <button type="button" class="btn btn-primary" @click="adding = true"><IconPlus />New decision</button>
+      </div>
     </div>
     <ErrorBanner :error="error" :retry="() => load()" />
     <LoadState :loading="loading && !items.length" :empty="!loading && !items.length && !error" empty-text="No decisions here." />

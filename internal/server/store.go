@@ -47,6 +47,8 @@ type Store interface {
 	RefStore
 	EventStore
 	SearchStore
+	AttachmentStore
+	NotificationStore
 }
 
 // OrgStore manages tenants.
@@ -487,4 +489,31 @@ type SearchStore interface {
 	// SearchRank is the relevance of one card or note for the query; a ranked
 	// list's cursor carries it, so that continuing reads no row by a client's id.
 	SearchRank(ctx context.Context, subject domain.SubjectType, id domain.ID, query string) (float64, error)
+}
+
+// AttachmentStore manages image attachments on cards.
+type AttachmentStore interface {
+	CreateAttachment(ctx context.Context, a domain.Attachment) (domain.Attachment, error)
+	GetAttachment(ctx context.Context, cardID, id domain.ID) (domain.Attachment, error)
+	ListAttachmentsMeta(ctx context.Context, cardID domain.ID) ([]domain.Attachment, error)
+	CountAttachments(ctx context.Context, cardID domain.ID) (int, error)
+	DeleteAttachment(ctx context.Context, cardID, id domain.ID) error
+}
+
+// NotificationStore manages webhooks, VAPID server keys, and Web Push subscriptions.
+type NotificationStore interface {
+	CreateWebhook(ctx context.Context, w domain.Webhook) (domain.Webhook, error)
+	GetWebhook(ctx context.Context, orgID, id domain.ID) (domain.Webhook, error)
+	ListWebhooks(ctx context.Context, orgID domain.ID) ([]domain.Webhook, error)
+	ListActiveWebhooks(ctx context.Context, orgID domain.ID) ([]domain.Webhook, error)
+	UpdateWebhook(ctx context.Context, w domain.Webhook) (domain.Webhook, error)
+	RecordWebhookDelivery(ctx context.Context, orgID, id domain.ID, failures, statusCode int, firedAt time.Time, errMsg string, status domain.RecordStatus, updatedAt time.Time) error
+
+	GetOrPutServerKey(ctx context.Context, k domain.ServerKey) (domain.ServerKey, error)
+
+	CreatePushSubscription(ctx context.Context, p domain.PushSubscription) (domain.PushSubscription, error)
+	ListUserPushSubscriptions(ctx context.Context, orgID, userID domain.ID) ([]domain.PushSubscription, error)
+	ListOrgPushSubscriptions(ctx context.Context, orgID domain.ID) ([]domain.PushSubscription, error)
+	DeletePushSubscription(ctx context.Context, orgID, userID, id domain.ID) error
+	DeletePushSubscriptionByEndpoint(ctx context.Context, orgID domain.ID, endpoint string) error
 }

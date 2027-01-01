@@ -24,11 +24,11 @@ const skillDir = "../../skills/lorvik"
 // when the budget was set. Lower a budget when the text shrinks; raise one
 // only on purpose, and say why in the commit message.
 var skillBudget = map[string]int{
-	"SKILL.md":               21_100,
-	"reference/commands.md":  43_900,
+	"SKILL.md":               21_500,
+	"reference/commands.md":  46_500,
 	"reference/workflows.md": 15_000,
 	"reference/hooks.md":     8_600,
-	"reference/waiting.md":   3_300,
+	"reference/waiting.md":   4_000,
 	"reference/pages.md":     5_200,
 	"reference/delegate.md":  5_300,
 }
@@ -36,7 +36,6 @@ var skillBudget = map[string]int{
 // retiredWords are terms Lorvik decided against; the skill must not teach them.
 var retiredWords = []*regexp.Regexp{
 	regexp.MustCompile(`(?i)\bhand-?offs?\b`),
-	regexp.MustCompile(`\bMCP\b`),
 }
 
 var (

@@ -80,6 +80,7 @@ func TestSessionPrecedence(t *testing.T) {
 		{"qwen session id", map[string]string{"QWEN_CODE_SESSION_ID": "q1"}, sessionLabel("qwen:q1"), "qwen"},
 		{"copilot session id", map[string]string{"COPILOT_AGENT_SESSION_ID": "c1"}, sessionLabel("copilot:c1"), "copilot"},
 		{"deepseek harness session id", map[string]string{"DSH_SESSION_ID": "d1"}, sessionLabel("dsh:d1"), "dsh"},
+		{"antigravity conversation id", map[string]string{"ANTIGRAVITY_CONVERSATION_ID": "ag1"}, sessionLabel("antigravity:ag1"), "antigravity"},
 		{"goose session id", map[string]string{"AGENT_SESSION_ID": "g1"}, sessionLabel("goose:g1"), "goose"},
 		{"a named harness beats goose's generic variable", map[string]string{"AGENT_SESSION_ID": "g1", "QWEN_CODE_SESSION_ID": "q1"}, sessionLabel("qwen:q1"), "qwen"},
 		{"process when nothing else is set", map[string]string{}, procLabel, "process claude"},

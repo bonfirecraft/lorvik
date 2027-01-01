@@ -106,7 +106,7 @@ func (s *Service) sweepOnce(ctx context.Context, now time.Time) (int, error) {
 // or when the claim's card is gone, in which case the claim is only deleted.
 func (s *Service) expireClaim(ctx context.Context, cardID domain.ID, now time.Time) (bool, error) {
 	settled := false
-	err := s.store.WithTx(ctx, func(tx Store) error {
+	err := s.withTx(ctx, func(tx Store) error {
 		settled = false
 		// The card first, then its claim: the order of every request that
 		// writes both (lockorder.go).
@@ -162,7 +162,7 @@ func (s *Service) announceEnding(ctx context.Context, now time.Time) (int, error
 	announced := 0
 	for _, cl := range claims {
 		wrote := false
-		err := s.store.WithTx(ctx, func(tx Store) error {
+		err := s.withTx(ctx, func(tx Store) error {
 			wrote = false
 			marked, err := tx.MarkClaimEnding(ctx, cl.CardID, cl.ExpiresAt)
 			if err != nil || !marked {
@@ -206,7 +206,7 @@ func (s *Service) endGrants(ctx context.Context, now time.Time) (int, error) {
 	ended := 0
 	for _, g := range grants {
 		wrote := false
-		err := s.store.WithTx(ctx, func(tx Store) error {
+		err := s.withTx(ctx, func(tx Store) error {
 			wrote = false
 			g, err := tx.EndAgentSessionGrant(ctx, g.ProjectID, g.AgentID, g.Session, now)
 			if errors.Is(err, domain.ErrNotFound) {

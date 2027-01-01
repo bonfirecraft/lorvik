@@ -23,14 +23,16 @@ The dashboard is built once by the `before` hooks (`bun install --frozen-lockfil
 
 ### 2.2 install.sh
 
-`install.sh` at the repo root, POSIX `sh`, `set -eu`, no `sudo`. Usage: `sh install.sh [version]`.
+`install.sh` at the repo root, POSIX `sh`, `set -eu`, no `sudo`. Usage: `sh install.sh [--all|--server] [version]`.
+
+- Default installs `lorvik` only. `--all` (or `LORVIK_INSTALL_SERVER=1`) installs both `lorvik` and `lorvikd`. `--server` installs `lorvikd` only, selecting the unique `lorvikd_*_<os>_<arch>.tar.gz` entry in `checksums.txt`. `--help` / `-h` prints usage.
 
 - OS from `uname -s` (`linux`, `darwin`; anything else is refused). Arch from `uname -m` (`x86_64`/`amd64` to `amd64`, `aarch64`/`arm64` to `arm64`; anything else is refused).
 - No version: `https://github.com/bonfirecraft/lorvik/releases/latest/download/<asset>`. With a version (a tag such as `v0.3.0`): `.../releases/download/<version>/<asset>`.
 - Downloads `lorvik_<os>_<arch>.tar.gz` and `checksums.txt` with `curl`. Without `curl`, `wget` is used with redirects off: it works for a plain-http localhost source and for an https source that does not redirect, and stops with a message to install `curl` otherwise (GitHub redirects), because `wget` cannot refuse a redirect from https to http.
 - Verifies the archive's sha256 against `checksums.txt` using `sha256sum` or `shasum -a 256`. A missing entry, a missing hash tool or a mismatch aborts before anything is installed.
-- Extracts only `lorvik` and moves it into `${LORVIK_INSTALL_DIR:-$HOME/.local/bin}` (created if missing; replaced via a temp name in the same directory, so an upgrade never leaves a half-written binary).
-- Prints the result of `lorvik version` and, when the directory is not on `PATH`, says so on stderr with the line to add.
+- Extracts each requested binary (`lorvik`, `lorvikd`) and moves it into `${LORVIK_INSTALL_DIR:-$HOME/.local/bin}` (created if missing; replaced via a temp name in the same directory, so an upgrade never leaves a half-written binary).
+- Prints the result of `<binary> version` and, when the directory is not on `PATH`, says so on stderr with the line to add.
 - `LORVIK_DOWNLOAD_BASE` replaces the GitHub URL prefix with a directory, a `file://` URL or an https prefix holding the archive and `checksums.txt`. Plain http is accepted for `localhost`, `127.0.0.1` and `[::1]` only, and is never sent through a proxy (a URL with a user part is refused), so a snapshot's `dist/` can be served on the same machine. An https download may not be redirected to http, and a localhost http download may not be redirected at all. It exists to test against a snapshot's `dist/`.
 
 ### 2.3 The server image
@@ -51,7 +53,7 @@ Configuration is by environment variable, read by `internal/config` (prefix `LOR
 | Variable | Default | Meaning |
 |---|---|---|
 | `LORVIK_HTTP_ADDR` | `:8080` | listen address; change `EXPOSE`/port mapping with it |
-| `LORVIK_DATABASE_URL` | none | Postgres connection string. Without it the server starts but has no store |
+| `LORVIK_DATABASE_URL` | `sqlite:lorvik.db` | SQLite file in the working directory. Set `sqlite:/absolute/path/to/lorvik.db` for a fixed location, or supply a PostgreSQL connection string. |
 | `LORVIK_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 | `LORVIK_LOG_FORMAT` | `text` | `text` or `json` |
 | `LORVIK_AUTO_MIGRATE` | `false` | apply pending migrations when `serve` starts |
@@ -62,10 +64,15 @@ Configuration is by environment variable, read by `internal/config` (prefix `LOR
 | `LORVIK_PUBLIC_URL` | derived per request | externally visible base URL, for OAuth redirects and the cookies' Secure flag; with GitHub sign-in on and no value the server logs a warning at start; an https value also turns on `Strict-Transport-Security` |
 | `LORVIK_TRUSTED_PROXIES` | none | comma-separated IP addresses or CIDR ranges of the reverse proxies in front of the server. Set it when there is one: the sign-in limits then count each client by the address the proxy reports in `X-Forwarded-For`; without it every client behind the proxy shares one allowance, and the server logs one warning when it sees the header from an unlisted peer. A range covering every address is refused (`docs/requirements/login.md` 2.1a) |
 | `LORVIK_BOOTSTRAP_PASSWORD` | none | read only by `lorvikd admin bootstrap`, not by `serve` |
+| `LORVIK_VAPID_PUBLIC_KEY`, `LORVIK_VAPID_PRIVATE_KEY` | auto-generated | optional VAPID P-256 keypair for browser Web Push (RFC 8292); generated on first use and persisted in `server_keys` when unset |
+| `LORVIK_VAPID_SUBJECT` | `mailto:admin@lorvik.local` | VAPID `sub` contact URI sent to push services |
+| `LORVIK_ALLOW_INSECURE_WEBHOOKS` | `false` | allow outbound webhooks to loopback/private network addresses (for local development or internal self-hosted networks) |
 
 Liveness: `GET /api/v1/healthz` answers 200 with `{"status","version","database"}`. `/healthz` without the prefix is served by the dashboard fallback and always answers 200, so it is not a health check.
 
 ### 2.4 Migrations
+
+`lorvikd demo [--addr <host:port>] [--db <path>]` starts a self-contained showcase workspace (`Acme Cloud` / `Signal Engine`, login `demo` / `demo-password`) backed by a temporary SQLite file deleted on exit (or persisted when `--db` is set), with auto-migration and sample stories, verify gates, Git metadata, Review Deck pages, and Pulse data.
 
 `lorvikd serve` does not migrate unless `LORVIK_AUTO_MIGRATE=true`. The default start is two steps against the same database:
 
@@ -99,7 +106,7 @@ The GitHub Release holds ten files: the eight archives, `checksums.txt`, and `re
 
 | Workflow | Trigger | Jobs |
 |---|---|---|
-| `.github/workflows/build.yml` | every pull request | `build`: the shared `go-build.yml` (`go test`, `go vet`). `gate`: `task check`, the generated-code drift check, the store tests against Postgres, and `task release:snapshot`, which builds the dashboard from the frozen lockfile as a release does |
+| `.github/workflows/build.yml` | every pull request | `build`: the shared `go-build.yml` (`go test`, `go vet`). `gate`: `task check`, the generated-code drift check, the store tests against SQLite and PostgreSQL, and `task release:snapshot`, which builds the dashboard from the frozen lockfile as a release does |
 | `.github/workflows/cla.yml` | every pull request | the shared contributor-agreement check (`LICENSING.md`) |
 | `.github/workflows/release.yml` | every branch push, and by hand | `release`: the shared `go-release.yml` with `assets-command: ./scripts/release-assets.sh`. `image`: pushes the server image. On a push that is not a release both end without doing anything |
 

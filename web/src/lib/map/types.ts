@@ -1,4 +1,5 @@
 import type { CardBrief, CardKind, CardStatus, LinkKind, MapGroup, MapGroupLink, Progress } from '../types'
+import type { VerifyGateState } from '../verifyGate'
 
 export type MapKind = CardKind | 'note'
 export type EdgeKind = LinkKind | 'mention'
@@ -61,6 +62,10 @@ export const NO_LANE = '-'
 export interface StoryBox {
   card: CardBrief
   children: CardBrief[]
+  /** Inbuilt story verification gate, absorbed out of `children` so it renders on the story frame instead of as a card box. */
+  verify?: CardBrief
+  verifyState?: VerifyGateState
+  verifyOpenSiblings?: number
   /** Progress over every child of the story, closed (done or dropped) counting as done, whatever the filters show or the map loaded. */
   done: number
   total: number

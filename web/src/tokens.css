@@ -120,6 +120,7 @@
   --rule-bar: 2px;
   --dur-micro: 120ms;
   --z-toast: 500;
+  --icon-chevron: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='rgb(88,93,106)' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='m6 9 6 6 6-6'/></svg>");
 }
 
 /* Wayfind night: elevation is lighter, shadows give way to a ring. */
@@ -151,5 +152,6 @@
     --color-st-dropped: oklch(70% 0.11 300);
     --color-question: oklch(72% 0.14 330);
     --shadow-float: 0 0 0 1px var(--color-ink-rule);
+    --icon-chevron: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='rgb(161,166,178)' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='m6 9 6 6 6-6'/></svg>");
   }
 }

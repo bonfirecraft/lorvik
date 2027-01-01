@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
@@ -75,7 +76,7 @@ func (s *Service) buildCard(ctx context.Context, tx Store, p Principal, proj dom
 	}
 	now := s.now()
 	c := domain.Card{ID: id, OrgID: p.OrgID, ProjectID: proj.ID, Kind: kind, Status: status, Title: strings.TrimSpace(in.Title),
-		Body: in.Body, PageBytes: len(in.Page), Priority: priority, Lane: strings.TrimSpace(in.Lane), CreatedBy: p.Actor, CreatedAt: now, UpdatedAt: now}
+		Body: in.Body, PageBytes: len(in.Page), Verify: in.Verify, Git: fromGitInfo(in.Git), Priority: priority, Lane: strings.TrimSpace(in.Lane), CreatedBy: p.Actor, CreatedAt: now, UpdatedAt: now}
 	if kind == domain.KindDecision && status == domain.StatusDone {
 		c.Acceptance = &domain.Acceptance{By: p.Actor, At: now}
 		c.ClosedAt = &now
@@ -118,13 +119,131 @@ func (s *Service) buildCard(ctx context.Context, tx Store, p Principal, proj dom
 		old = o
 	}
 	errs = append(errs, c.Validate(), domain.ValidatePage(in.Page))
+	if c.Kind == domain.KindDecision {
+		if derr := validateAtomicDecision(c.Body, in.Page); derr != nil {
+			errs = append(errs, derr)
+		}
+	}
 	if err := errors.Join(errs...); err != nil {
 		return domain.Card{}, nil, err
 	}
 	if structural != nil {
 		return domain.Card{}, nil, structural
 	}
+	if c.Verify && c.ParentID != nil {
+		if err := ensureSingleOpenVerify(ctx, tx, *c.ParentID, 0); err != nil {
+			return domain.Card{}, nil, err
+		}
+	}
 	return c, old, nil
+}
+
+// maxDecisionClauses bounds how many coupled numbered clauses a single
+// decision card may list in its Decision section or in a single <ol> on its
+// HTML page, preventing omnibus batch cards that bundle independent choices.
+const maxDecisionClauses = 5
+
+var (
+	numberedListLine = regexp.MustCompile(`^\s*\d+[.)]\s+\S`)
+	htmlOrderedList  = regexp.MustCompile(`(?is)<ol\b[^>]*>(.*?)</ol>`)
+	htmlListItem     = regexp.MustCompile(`(?i)<li\b`)
+)
+
+func bundledDecisionErr(field string, n int) error {
+	return withHint(
+		invalidField(field, fmt.Sprintf("lists %d numbered items; a decision card must cover one atomic choice (at most %d coupled clauses)", n, maxDecisionClauses)),
+		"split independent choices into separate decision cards (`lorvik decide`) so each can be accepted, rejected, or superseded on its own; only combine clauses that stand or fall together",
+	)
+}
+
+func countDecisionBodyItems(body string) int {
+	lines := strings.Split(body, "\n")
+	hasDecisionHeading := false
+	inFence := false
+	for _, raw := range lines {
+		t := strings.TrimSpace(raw)
+		if strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~") {
+			inFence = !inFence
+			continue
+		}
+		if inFence {
+			continue
+		}
+		if h, ok := strings.CutPrefix(strings.TrimRight(raw, " \t\r"), "## "); ok && strings.TrimSpace(h) == "Decision" {
+			hasDecisionHeading = true
+			break
+		}
+	}
+	hasAnyH2 := hasDecisionHeading
+	if !hasAnyH2 {
+		inFence = false
+		for _, raw := range lines {
+			t := strings.TrimSpace(raw)
+			if strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~") {
+				inFence = !inFence
+				continue
+			}
+			if !inFence && strings.HasPrefix(raw, "## ") {
+				hasAnyH2 = true
+				break
+			}
+		}
+	}
+	if hasAnyH2 && !hasDecisionHeading {
+		return 0
+	}
+	count := 0
+	inSection := !hasDecisionHeading
+	inFence = false
+	for _, raw := range lines {
+		t := strings.TrimSpace(raw)
+		if strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~") {
+			inFence = !inFence
+			continue
+		}
+		if inFence {
+			continue
+		}
+		if h, ok := strings.CutPrefix(strings.TrimRight(raw, " \t\r"), "## "); ok {
+			if hasDecisionHeading {
+				inSection = strings.TrimSpace(h) == "Decision"
+			}
+			continue
+		}
+		if inSection && numberedListLine.MatchString(raw) {
+			count++
+		}
+	}
+	return count
+}
+
+func validateAtomicDecision(body, page string) error {
+	if n := countDecisionBodyItems(body); n > maxDecisionClauses {
+		return bundledDecisionErr("body", n)
+	}
+	if page != "" {
+		for _, m := range htmlOrderedList.FindAllStringSubmatch(page, -1) {
+			if n := len(htmlListItem.FindAllStringIndex(m[1], -1)); n > maxDecisionClauses {
+				return bundledDecisionErr("page", n)
+			}
+		}
+	}
+	return nil
+}
+
+// ensureSingleOpenVerify enforces at most one open verification gate task per story.
+func ensureSingleOpenVerify(ctx context.Context, tx Store, storyID, excludeID domain.ID) error {
+	children, err := tx.ListChildren(ctx, storyID)
+	if err != nil {
+		return fmt.Errorf("list story children: %w", err)
+	}
+	for _, ch := range children {
+		if ch.ID != excludeID && ch.Verify && ch.Status.Open() {
+			return conflict(fmt.Sprintf("story already has an open verification gate (#%d)", ch.Number),
+				"use the existing verification task or close it before adding another")
+		}
+	}
+	return nil
 }
 
 // supersedable resolves the decision a new decision replaces: an accepted
@@ -201,7 +320,7 @@ func (s *Service) CreateCard(ctx context.Context, slug string, in apitypes.Creat
 		return apitypes.Card{}, err
 	}
 	var out domain.Card
-	err = s.store.WithTx(ctx, func(tx Store) error {
+	err = s.withTx(ctx, func(tx Store) error {
 		proj, a, perr := s.project(ctx, tx, p, slug)
 		if perr != nil {
 			return perr
@@ -777,6 +896,31 @@ func (s *Service) cardDetail(ctx context.Context, st Store, p Principal, c domai
 	if out.BlockedBy, err = lk.briefs(ctx, blockers); err != nil {
 		return apitypes.Card{}, err
 	}
+	if c.AttachmentCount > 0 {
+		atts, aerr := st.ListAttachmentsMeta(ctx, c.ID)
+		if aerr != nil {
+			return apitypes.Card{}, fmt.Errorf("list attachments: %w", aerr)
+		}
+		out.Attachments = make([]apitypes.Attachment, len(atts))
+		for i, a := range atts {
+			out.Attachments[i] = toAttachment(a, c.Number)
+		}
+	}
+	if c.Git != nil && len(c.Git.FilesTouched) > 0 && c.Status.Open() {
+		openCards, _, lerr := st.ListCards(ctx, c.ProjectID, query.CardFilter{Open: true, Page: query.Page{Limit: apitypes.MaxPageSize}})
+		if lerr == nil {
+			for _, other := range openCards {
+				if other.ID == c.ID || other.Git == nil || len(other.Git.FilesTouched) == 0 {
+					continue
+				}
+				if overlap := domain.OverlappingFiles(c.Git.FilesTouched, other.Git.FilesTouched); len(overlap) > 0 {
+					out.FileOverlaps = append(out.FileOverlaps, apitypes.FileOverlap{
+						Card: other.Number, Title: other.Title, Status: other.Status.String(), Files: overlap,
+					})
+				}
+			}
+		}
+	}
 	return out, nil
 }
 
@@ -934,9 +1078,9 @@ func (s *Service) requireCardEdit(ctx context.Context, st Store, p Principal, a 
 }
 
 // textOnly reports whether the edit touches nothing but title, body and page;
-// the rest (priority, assignee, parent, lane, branch) is triage.
+// the rest (priority, assignee, parent, lane, branch, verify, git) is triage.
 func textOnly(in apitypes.UpdateCard) bool {
-	return in.Priority == nil && in.Assignee == nil && in.Parent == nil && in.Branch == nil && in.Lane == nil
+	return in.Priority == nil && in.Assignee == nil && in.Parent == nil && in.Branch == nil && in.Lane == nil && in.Verify == nil && in.Git == nil
 }
 
 // requireUpdate checks the caller may make this edit. A decision's text (title,
@@ -980,7 +1124,7 @@ func (s *Service) UpdateCard(ctx context.Context, slug string, number int64, in 
 		}
 	}
 	var out domain.Card
-	err = s.store.WithTx(ctx, func(tx Store) error {
+	err = s.withTx(ctx, func(tx Store) error {
 		proj, a, c, dest, lerr := s.loadCardMoving(ctx, tx, p, slug, number, in.Parent)
 		if lerr != nil {
 			return lerr
@@ -1015,6 +1159,15 @@ func (s *Service) UpdateCard(ctx context.Context, slug string, number int64, in 
 		}
 		if verr := errors.Join(c.Validate(), pageErr); verr != nil {
 			return verr
+		}
+		if c.Kind == domain.KindDecision && (in.Body != nil || in.Page != nil) {
+			checkPage := ""
+			if in.Page != nil {
+				checkPage = *in.Page
+			}
+			if derr := validateAtomicDecision(c.Body, checkPage); derr != nil {
+				return derr
+			}
 		}
 		c.UpdatedAt = s.now()
 		if c.Title != prev.Title || c.Body != prev.Body || pageChanged {
@@ -1089,6 +1242,19 @@ func (s *Service) applyCardEdit(ctx context.Context, tx Store, p Principal, proj
 			return nil, err
 		}
 		changed = append(changed, "parent")
+	}
+	if in.Verify != nil {
+		c.Verify = *in.Verify
+		changed = append(changed, "verify")
+	}
+	if (in.Parent != nil || in.Verify != nil) && c.Verify && c.ParentID != nil && c.Status.Open() {
+		if err := ensureSingleOpenVerify(ctx, tx, *c.ParentID, c.ID); err != nil {
+			return nil, err
+		}
+	}
+	if in.Git != nil {
+		c.Git = fromGitInfo(in.Git)
+		changed = append(changed, "git")
 	}
 	if len(changed) == 0 {
 		changed = []string{}

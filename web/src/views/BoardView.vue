@@ -30,6 +30,7 @@ import { STATUS_ORDER, isClosed, storyWaitsOn } from '../lib/cards'
 import { titleMatcher } from '../lib/cardSearch'
 import { canIn, canHumanIn, humanAsk } from '../lib/roles'
 import { readOrgStored, writeOrgStored } from '../lib/auth'
+import { countOpenNonVerify, pickVerifyChild, verifyGateState, type VerifyGateState } from '../lib/verifyGate'
 import type { Card, CardBrief, CardStatus } from '../lib/types'
 import IconChevronDown from '~icons/lucide/chevron-down'
 import IconChevronRight from '~icons/lucide/chevron-right'
@@ -136,10 +137,44 @@ watch(stories, () => {
 })
 
 // With a story picked, a column shows the story itself above its children.
+// A queued story verification gate stays hidden from Ready while any non-verify
+// sibling in its story is still open.
 function visible(s: CardStatus): CardBrief[] {
   const story = filterStory.value
-  return story && story.status === s ? [story, ...cols[s].items] : cols[s].items
+  let items = cols[s].items
+  if (s === 'ready') {
+    const openSiblingsByStory = new Set<number>()
+    for (const st of ['backlog', 'ready', 'working', 'waiting'] as CardStatus[]) {
+      for (const c of cols[st].items) {
+        if (c.parent && !c.verify) openSiblingsByStory.add(c.parent)
+      }
+    }
+    items = items.filter((c) => !c.verify || !c.parent || !openSiblingsByStory.has(c.parent))
+  }
+  if (story) return story.status === s ? [story, ...items] : items
+  return items
 }
+
+// Per-story verification gate summary derived from loaded columns, shown on story tiles.
+const storyGates = computed(() => {
+  const byParent = new Map<number, CardBrief[]>()
+  for (const st of COLUMNS) {
+    for (const c of cols[st].items) {
+      if (!c.parent) continue
+      const list = byParent.get(c.parent)
+      if (list) list.push(c)
+      else byParent.set(c.parent, [c])
+    }
+  }
+  const out = new Map<number, { card: CardBrief; state: VerifyGateState; openSiblings: number }>()
+  for (const [parent, children] of byParent) {
+    const verify = pickVerifyChild(children)
+    if (!verify) continue
+    const openSiblings = countOpenNonVerify(children)
+    out.set(parent, { card: verify, state: verifyGateState(verify, openSiblings), openSiblings })
+  }
+  return out
+})
 
 // Set by the strips above the board, which already load these lists.
 const awaiting = ref<CardBrief[]>([])
@@ -492,6 +527,7 @@ watch(storyFilter, () => {
             :card="c"
             :slug="slug"
             :stories="storyTitles"
+            :verify-gate="c.kind === 'story' ? storyGates.get(c.number) : undefined"
             :needs="needsOf(c)"
             :new-reply="replied.includes(c.number)"
             :hit="hits.has(String(c.number))"

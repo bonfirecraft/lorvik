@@ -404,10 +404,14 @@ func TestAStatedLeaseSurvivesRoundTripAndSetsTheRenewal(t *testing.T) {
 	if renewed, err := e.st.RenewClaims(t.Context(), e.org.ID, e.agent, "brisk-otter", t0.Add(50*time.Minute)); err != nil || len(renewed) != 0 {
 		t.Errorf("renewed at 50m = %+v, %v; want none", renewed, err)
 	}
-	at := t0.Add(70 * time.Minute)
+	at := t0.Add(70*time.Minute + 123456*time.Microsecond)
+	wantExpires := at.Add(2 * time.Hour)
 	renewed, err := e.st.RenewClaims(t.Context(), e.org.ID, e.agent, "brisk-otter", at)
-	if err != nil || len(renewed) != 1 || !renewed[0].ExpiresAt.Equal(at.Add(2*time.Hour)) || renewed[0].Lease != 2*time.Hour {
+	if err != nil || len(renewed) != 1 || !renewed[0].ExpiresAt.Equal(wantExpires) || renewed[0].Lease != 2*time.Hour {
 		t.Errorf("renewed at 70m = %+v, %v; want one claim ending two hours later", renewed, err)
+	}
+	if got, err := e.st.GetClaim(t.Context(), c.ID); err != nil || !got.ExpiresAt.Equal(wantExpires) {
+		t.Errorf("renewed claim = %+v, %v; want exact expiry %v", got, err, wantExpires)
 	}
 	cl.Lease, cl.ExpiresAt = 0, t0.Add(time.Hour)
 	if err := e.st.PutClaim(t.Context(), cl); err != nil {

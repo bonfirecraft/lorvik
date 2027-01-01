@@ -104,6 +104,7 @@ func newEnv(t *testing.T) *testEnv {
 	}
 	e.svc = NewService(fs, ids, e.clock, slog.New(slog.DiscardHandler))
 	e.svc.aside = func(f func()) { f() }
+	e.svc.notifyAside = func(f func()) { f() }
 	e.h = newAPI(Deps{Logger: slog.New(slog.DiscardHandler), Store: fs, DBPing: fs.Ping, Now: e.clock}, e.svc)
 	return e
 }

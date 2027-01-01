@@ -100,15 +100,15 @@ func NewRoot(f *cmdutil.Factory) *cobra.Command {
 			root.AddCommand(c)
 		}
 	}
-	add(groupFind, newInbox(a), newLs(a), newNext(a), newSearch(a), newShow(a), newStatus(a), newWatch(a), newWho(a))
+	add(groupFind, newInbox(a), newLs(a), newNext(a), newPulse(a), newSearch(a), newShow(a), newStatus(a), newWake(a), newWatch(a), newWho(a))
 	add(groupMove,
 		newClaim(a), newDone(a), newDrop(a), newFold(a), newHeartbeat(a), newLock(a), newLocks(a), newReady(a), newRelease(a),
 		newReopen(a), newStart(a), newUnlock(a), newWait(a),
 	)
-	add(groupWrite, newAdd(a), newAnswer(a), newAsk(a), newComment(a), newDecide(a), newHistory(a), newEdit(a), newEscalate(a), newSubscribe(a), newLink(a), newSync(a), newUnsubscribe(a), newUnlink(a))
+	add(groupWrite, newAdd(a), newAnswer(a), newAsk(a), newAttach(a), newComment(a), newDecide(a), newHistory(a), newEdit(a), newEscalate(a), newSubscribe(a), newLink(a), newSync(a), newUnsubscribe(a), newUnlink(a))
 	add(groupKnow, newDecisions(a), newNotes(a))
-	add(groupSetup, newInit(a), newLogin(a), newMe(a), newSession(a))
-	add(groupOrg, newAgent(a), newMember(a), newOrg(a), newProject(a), newToken(a))
+	add(groupSetup, newInit(a), newLogin(a), newMCP(a), newMe(a), newSession(a))
+	add(groupOrg, newAgent(a), newMember(a), newOrg(a), newProject(a), newToken(a), newWebhook(a))
 	add(groupOther, newActors(a), newPing(a), newVersion(a))
 	root.AddCommand(topics(bold)...)
 	return root

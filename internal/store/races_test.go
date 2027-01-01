@@ -36,6 +36,9 @@ func waitBlocked(ctx context.Context, t *testing.T, e *env, queryName string) {
 
 func TestConcurrentNoteEditsLoseWithAVersionConflict(t *testing.T) {
 	e := newEnv(t)
+	if e.st.sqlite != nil {
+		t.Skip("requires PostgreSQL row-lock inspection")
+	}
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
 	n := e.note(t, e.project.ID, "race", "v1")
@@ -70,6 +73,9 @@ func TestConcurrentNoteEditsLoseWithAVersionConflict(t *testing.T) {
 
 func TestLockTokenMakesASecondWriterReadTheFirstDecision(t *testing.T) {
 	e := newEnv(t)
+	if e.st.sqlite != nil {
+		t.Skip("requires PostgreSQL row-lock inspection")
+	}
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
 	tok := e.token(t, e.agent, "lvk_a_"+gen.New().String(), t0.Add(time.Hour))
@@ -103,6 +109,9 @@ func TestLockTokenMakesASecondWriterReadTheFirstDecision(t *testing.T) {
 
 func TestRevokeTokensForActorCatchesASuccessorMintedConcurrently(t *testing.T) {
 	e := newEnv(t)
+	if e.st.sqlite != nil {
+		t.Skip("requires PostgreSQL row-lock inspection")
+	}
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
 	old := e.token(t, e.agent, "lvk_a_"+gen.New().String(), t0.Add(time.Hour))

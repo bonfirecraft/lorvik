@@ -229,7 +229,12 @@ func pageServer(t *testing.T) (*recorder, *pageWrites, *harness) {
 	t.Helper()
 	w := &pageWrites{}
 	rec := &recorder{}
+	decisionCard := apitypes.Card{
+		ID: "5008", Number: 8, Project: "demo", Kind: "decision", Status: "ready",
+		Title: "Use pgx", Body: "## Decision\n\npgxpool.", CreatedBy: claude, Version: 2,
+	}
 	srv := serve(t, rec.wrapAll(map[string]http.HandlerFunc{
+		"GET /api/v1/me": reply(200, apitypes.Me{Actor: claude}),
 		"POST /api/v1/projects/demo/cards": func(rw http.ResponseWriter, r *http.Request) {
 			w.create = readJSON[apitypes.CreateCard](t, r)
 			reply(201, fixtureCard())(rw, r)
@@ -238,6 +243,11 @@ func pageServer(t *testing.T) (*recorder, *pageWrites, *harness) {
 		"PATCH /api/v1/projects/demo/cards/42": func(rw http.ResponseWriter, r *http.Request) {
 			w.update = readJSON[apitypes.UpdateCard](t, r)
 			reply(200, fixtureCard())(rw, r)
+		},
+		"GET /api/v1/projects/demo/cards/8": reply(200, decisionCard),
+		"PATCH /api/v1/projects/demo/cards/8": func(rw http.ResponseWriter, r *http.Request) {
+			w.update = readJSON[apitypes.UpdateCard](t, r)
+			reply(200, decisionCard)(rw, r)
 		},
 		"POST /api/v1/notes": func(rw http.ResponseWriter, r *http.Request) {
 			w.newNote = readJSON[apitypes.CreateNote](t, r)
@@ -264,6 +274,10 @@ func TestPageFileIsReadFromAFileOrStdinOnEveryWriter(t *testing.T) {
 		{"add file", "", func(p string) []string { return []string{"add", "T", "--page-file", p} }, func(w *pageWrites) string { return w.create.Page }},
 		{"add stdin", pageHTML, func(string) []string { return []string{"add", "T", "--page-file", "-"} }, func(w *pageWrites) string { return w.create.Page }},
 		{"ask file", "", func(p string) []string { return []string{"ask", "Q?", "--page-file", p} }, func(w *pageWrites) string { return w.create.Page }},
+		{"decide file", "", func(p string) []string { return []string{"decide", "Use pgx", "-m", "pgxpool", "--page-file", p} }, func(w *pageWrites) string { return w.create.Page }},
+		{"decide stdin", pageHTML, func(string) []string { return []string{"decide", "Use pgx", "-m", "pgxpool", "--page-file", "-"} }, func(w *pageWrites) string { return w.create.Page }},
+		{"decisions edit file", "", func(p string) []string { return []string{"decisions", "edit", "8", "--page-file", p} }, func(w *pageWrites) string { return derefStr(w.update.Page) }},
+		{"decisions edit stdin", pageHTML, func(string) []string { return []string{"decisions", "edit", "8", "--page-file", "-"} }, func(w *pageWrites) string { return derefStr(w.update.Page) }},
 		{"edit file", "", func(p string) []string { return []string{"edit", "42", "--page-file", p} }, func(w *pageWrites) string { return derefStr(w.update.Page) }},
 		{"edit stdin", pageHTML, func(string) []string { return []string{"edit", "42", "--page-file", "-"} }, func(w *pageWrites) string { return derefStr(w.update.Page) }},
 		{"note new file", "", func(p string) []string { return []string{"note", "new", "arch", "--title", "A", "--page-file", p} }, func(w *pageWrites) string { return w.newNote.Page }},
@@ -300,6 +314,16 @@ func TestPageFileEmptyRemovesOnEditAndMeansNoPageOnCreate(t *testing.T) {
 		_, w, h := pageServer(t)
 		if err := h.run(t, "-p", "demo", "edit", "42", "--page-file", ""); err != nil {
 			t.Fatalf("a page change must count as an edit: %v", err)
+		}
+		if w.update.Page == nil || *w.update.Page != "" {
+			t.Errorf("update page = %v, want a pointer to the empty string", w.update.Page)
+		}
+	})
+	t.Run("decisions edit removes", func(t *testing.T) {
+		t.Parallel()
+		_, w, h := pageServer(t)
+		if err := h.run(t, "-p", "demo", "decisions", "edit", "8", "--page-file", ""); err != nil {
+			t.Fatalf("a page removal must count as a decision edit: %v", err)
 		}
 		if w.update.Page == nil || *w.update.Page != "" {
 			t.Errorf("update page = %v, want a pointer to the empty string", w.update.Page)
@@ -363,6 +387,7 @@ func TestBodyAndPageBothReadingStdinIsAUsageError(t *testing.T) {
 	}{
 		{"add", []string{"add", "T", "-b", "-", "--page-file", "-"}},
 		{"ask", []string{"ask", "Q?", "-b", "-", "--page-file", "-"}},
+		{"decide", []string{"decide", "Use pgx", "-m", "-", "--page-file", "-"}},
 		{"edit", []string{"edit", "42", "-b", "-", "--page-file", "-"}},
 		{"note new", []string{"note", "new", "arch", "-b", "-", "--page-file", "-"}},
 		{"note edit", []string{"note", "edit", "architecture", "-b", "-", "--page-file", "-"}},
