@@ -74,6 +74,7 @@ const LORVIK_UI_STYLE = `<style id="lorvik-ui">
 :where(:root:not([data-lorvik-ui="bare"]) body) {
   margin: 0;
   padding: 14px 4px 16px;
+  overflow-x: auto;
   font: 14px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color: var(--fg);
   background: var(--bg);
@@ -413,9 +414,10 @@ button[data-lorvik-choice]:focus-visible {
 // The only code of ours in the frame: it reports the document height so the
 // parent can size the frame, forwards clicks on [data-lorvik-choice] and
 // [data-lorvik-flag] to the parent without submitting anything, and updates
-// .lvk-matrix-why textContent from [data-lorvik-why] cells. The body's bottom
-// margin collapses through <html>, so it is added to the measured height.
-const FRAME_SCRIPT = `<script>(function(){var d=document.documentElement;function s(){var b=document.body,h=d.getBoundingClientRect().height;if(b){h=Math.max(h,b.getBoundingClientRect().bottom+(parseFloat(getComputedStyle(b).marginBottom)||0)+scrollY)}parent.postMessage({lorvikPageHeight:Math.ceil(h)},'*')}addEventListener('load',s);var o=new ResizeObserver(s);o.observe(d);addEventListener('DOMContentLoaded',function(){if(document.body)o.observe(document.body)});addEventListener('click',function(e){var el=e.target&&e.target.closest?e.target:null;if(!el)return;var ch=el.closest('[data-lorvik-choice]');if(ch){var c=ch.getAttribute('data-lorvik-choice');if(c)parent.postMessage({lorvikPickChoice:c},'*');return}var fl=el.closest('[data-lorvik-flag]');if(fl){var f=fl.getAttribute('data-lorvik-flag');if(f)parent.postMessage({lorvikToggleFlag:f},'*');return}var wy=el.closest('[data-lorvik-why]');if(wy){var m=wy.closest('.lvk-matrix');if(m){var all=m.querySelectorAll('[data-lorvik-why]');for(var i=0;i<all.length;i++)all[i].classList.remove('is-active');wy.classList.add('is-active');var out=m.querySelector('.lvk-matrix-why');if(out)out.textContent=wy.getAttribute('data-lorvik-why')||''}}})})()</script>`
+// .lvk-matrix-why textContent from [data-lorvik-why] cells. Avoids d.scrollHeight
+// (which ratchets to the iframe viewport height) while accounting for collapsed
+// bottom margins and root padding on bare pages.
+const FRAME_SCRIPT = `<script>(function(){var d=document.documentElement;function s(){var b=document.body;var r=d.getBoundingClientRect();var h=r.height;if(b){var cs=getComputedStyle(b);var mt=parseFloat(cs.marginTop)||0;var mb=parseFloat(cs.marginBottom)||0;h=Math.max(h,Math.max(b.getBoundingClientRect().height,b.scrollHeight)+mt+mb);var le=b.lastElementChild;if(le){var lm=parseFloat(getComputedStyle(le).marginBottom)||0;h=Math.max(h,le.getBoundingClientRect().bottom-r.top+lm)}}parent.postMessage({lorvikPageHeight:Math.ceil(h)+4},'*')}addEventListener('load',function(){s();setTimeout(s,60)});var o=new ResizeObserver(s);addEventListener('DOMContentLoaded',function(){o.observe(d);if(document.body)o.observe(document.body)});addEventListener('click',function(e){var el=e.target&&e.target.closest?e.target:null;if(!el)return;var ch=el.closest('[data-lorvik-choice]');if(ch){var c=ch.getAttribute('data-lorvik-choice');if(c)parent.postMessage({lorvikPickChoice:c},'*');return}var fl=el.closest('[data-lorvik-flag]');if(fl){var f=fl.getAttribute('data-lorvik-flag');if(f)parent.postMessage({lorvikToggleFlag:f},'*');return}var wy=el.closest('[data-lorvik-why]');if(wy){var m=wy.closest('.lvk-matrix');if(m){var all=m.querySelectorAll('[data-lorvik-why]');for(var i=0;i<all.length;i++)all[i].classList.remove('is-active');wy.classList.add('is-active');var out=m.querySelector('.lvk-matrix-why');if(out)out.textContent=wy.getAttribute('data-lorvik-why')||''}}})})()</script>`
 
 export const PAGE_FRAME_PREFIX = `<!DOCTYPE html><meta http-equiv="Content-Security-Policy" content="${POLICY}">${LORVIK_UI_STYLE}${FRAME_SCRIPT}`
 

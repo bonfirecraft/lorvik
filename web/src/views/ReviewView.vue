@@ -345,7 +345,7 @@ onMounted(() => void loadQueue(false))
 </script>
 
 <template>
-  <div class="mx-auto max-w-6xl space-y-4 pb-28">
+  <div class="mx-auto max-w-6xl space-y-4 pb-4">
     <!-- Top Focus Review Deck Bar -->
     <header class="panel flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
       <div class="flex flex-wrap items-center gap-2.5">
@@ -529,36 +529,38 @@ onMounted(() => void loadQueue(false))
     </template>
 
     <!-- Sticky Bottom Verdict Bar -->
-    <footer v-if="card" class="float sticky bottom-3 z-20 space-y-2.5 px-4 py-3">
-      <ErrorBanner :error="actionError" />
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex min-w-0 flex-wrap items-center gap-2">
-          <span class="text-xs font-semibold text-muted">Action on confirm:</span>
-          <span class="text-xs font-medium text-fg">{{ verdictPreview }}</span>
+    <footer v-if="card" class="sticky bottom-0 z-20 -mx-1 bg-canvas pt-2 pb-3">
+      <div class="float space-y-2.5 px-4 py-3">
+        <ErrorBanner :error="actionError" />
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex min-w-0 flex-wrap items-center gap-2">
+            <span class="text-xs font-semibold text-muted">Action on confirm:</span>
+            <span class="text-xs font-medium text-fg">{{ verdictPreview }}</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="mr-1 hidden items-center gap-1.5 text-xs text-muted md:inline-flex">
+              <kbd class="kbd">←</kbd><kbd class="kbd">→</kbd> flip
+              <kbd class="kbd">1</kbd>–<kbd class="kbd">5</kbd> {{ isDecision ? 'flag' : 'pick' }}
+              <kbd class="kbd">a</kbd> confirm
+              <kbd class="kbd">s</kbd> skip
+            </span>
+            <button type="button" class="btn" :disabled="busy || queue.length <= 1" @click="skip">Skip</button>
+            <button
+              type="button"
+              :class="isRejectMode ? 'btn btn-danger' : 'btn btn-primary'"
+              :disabled="!canConfirm"
+              @click="confirm"
+            >
+              <IconX v-if="isRejectMode" class="h-4 w-4" aria-hidden="true" />
+              <IconCheck v-else class="h-4 w-4" aria-hidden="true" />
+              {{ confirmLabel }}
+            </button>
+          </div>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="mr-1 hidden items-center gap-1.5 text-xs text-muted md:inline-flex">
-            <kbd class="kbd">←</kbd><kbd class="kbd">→</kbd> flip
-            <kbd class="kbd">1</kbd>–<kbd class="kbd">5</kbd> {{ isDecision ? 'flag' : 'pick' }}
-            <kbd class="kbd">a</kbd> confirm
-            <kbd class="kbd">s</kbd> skip
-          </span>
-          <button type="button" class="btn" :disabled="busy || queue.length <= 1" @click="skip">Skip</button>
-          <button
-            type="button"
-            :class="isRejectMode ? 'btn btn-danger' : 'btn btn-primary'"
-            :disabled="!canConfirm"
-            @click="confirm"
-          >
-            <IconX v-if="isRejectMode" class="h-4 w-4" aria-hidden="true" />
-            <IconCheck v-else class="h-4 w-4" aria-hidden="true" />
-            {{ confirmLabel }}
-          </button>
+        <div v-if="isDecision && decisionStaged.comment" class="border-t border-line pt-2">
+          <p class="mb-1 text-xs font-semibold text-muted">Comment posted with rejection (wakes the agent to revise &amp; re-propose):</p>
+          <pre class="overflow-x-auto whitespace-pre-wrap bg-sunken px-3 py-2 font-mono text-xs text-fg">{{ decisionStaged.comment }}</pre>
         </div>
-      </div>
-      <div v-if="isDecision && decisionStaged.comment" class="border-t border-line pt-2">
-        <p class="mb-1 text-xs font-semibold text-muted">Comment posted with rejection (wakes the agent to revise &amp; re-propose):</p>
-        <pre class="overflow-x-auto whitespace-pre-wrap bg-sunken px-3 py-2 font-mono text-xs text-fg">{{ decisionStaged.comment }}</pre>
       </div>
     </footer>
   </div>

@@ -43,7 +43,7 @@ func newRoot(stdout, stderr io.Writer) *cobra.Command {
 	}
 	root.SetOut(stdout)
 	root.SetErr(stderr)
-	root.AddCommand(newServe(stderr), newVersion(stdout), newMigrate(stdout), newAdmin(stdout, stderr))
+	root.AddCommand(newServe(stderr), newDemo(stdout, stderr), newVersion(stdout), newMigrate(stdout), newAdmin(stdout, stderr))
 	return root
 }
 

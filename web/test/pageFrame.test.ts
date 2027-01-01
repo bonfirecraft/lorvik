@@ -29,6 +29,10 @@ describe('pageSrcdoc', () => {
     expect(doc).toContain('.lvk-clauses')
     expect(doc).toContain('lorvikToggleFlag')
     expect(doc).toContain('data-lorvik-why')
+    expect(doc).toContain('overflow-x: auto')
+    expect(doc).toContain('o.observe(d);if(document.body)o.observe(document.body)')
+    expect(doc).toContain('lastElementChild')
+    expect(doc).not.toContain('d.scrollHeight')
   })
 })
 

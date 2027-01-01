@@ -55,10 +55,10 @@ const gitDiff = computed(() => diffSummary(card.value.git))
         </span>
       </div>
       <div class="map-title mt-1.5 text-sm leading-snug font-medium">{{ card.title }}</div>
-      <div class="mt-auto flex items-center gap-1.5 pt-2">
-        <span class="badge badge-tight" :class="`badge-st-${card.status}`"><span class="swatch h-2 w-2" aria-hidden="true"></span>{{ word }}</span>
-        <span v-if="card.lane" class="truncate text-xs text-muted" :title="`Lane ${card.lane}`">{{ card.lane }}</span>
-        <span v-if="gitDiff" class="ml-auto shrink-0 font-mono text-xs text-muted" title="Git diff summary">{{ gitDiff }}</span>
+      <div class="mt-auto flex min-w-0 items-center gap-1.5 overflow-hidden pt-2">
+        <span class="badge badge-tight shrink-0" :class="`badge-st-${card.status}`"><span class="swatch h-2 w-2" aria-hidden="true"></span>{{ word }}</span>
+        <span v-if="card.lane && !gitDiff" class="truncate text-xs text-muted" :title="`Lane ${card.lane}`">{{ card.lane }}</span>
+        <span v-if="gitDiff" class="ml-auto min-w-0 truncate font-mono text-xs text-muted" :title="`Git diff: ${gitDiff}`">{{ gitDiff }}</span>
       </div>
     </div>
   </CardLink>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { PAGE_MIN_HEIGHT, pageSize, pageSrcdoc, reportedChoice, reportedFlag, reportedHeight } from '../lib/pageFrame'
 import PageExpanded from './PageExpanded.vue'
 import IconMaximize from '~icons/lucide/maximize-2'
@@ -14,6 +14,10 @@ const emit = defineEmits<{ pickChoice: [choice: string]; toggleFlag: [clauseId: 
 const frame = ref<HTMLIFrameElement | null>(null)
 const height = ref(PAGE_MIN_HEIGHT)
 const expanded = ref(false)
+
+watch(() => props.html, () => {
+  height.value = PAGE_MIN_HEIGHT
+})
 
 function onMessage(e: MessageEvent): void {
   if (!frame.value || e.source !== frame.value.contentWindow) return

@@ -23,14 +23,16 @@ The dashboard is built once by the `before` hooks (`bun install --frozen-lockfil
 
 ### 2.2 install.sh
 
-`install.sh` at the repo root, POSIX `sh`, `set -eu`, no `sudo`. Usage: `sh install.sh [version]`.
+`install.sh` at the repo root, POSIX `sh`, `set -eu`, no `sudo`. Usage: `sh install.sh [--all|--server] [version]`.
+
+- Default installs `lorvik` only. `--all` (or `LORVIK_INSTALL_SERVER=1`) installs both `lorvik` and `lorvikd`. `--server` installs `lorvikd` only, selecting the unique `lorvikd_*_<os>_<arch>.tar.gz` entry in `checksums.txt`. `--help` / `-h` prints usage.
 
 - OS from `uname -s` (`linux`, `darwin`; anything else is refused). Arch from `uname -m` (`x86_64`/`amd64` to `amd64`, `aarch64`/`arm64` to `arm64`; anything else is refused).
 - No version: `https://github.com/bonfirecraft/lorvik/releases/latest/download/<asset>`. With a version (a tag such as `v0.3.0`): `.../releases/download/<version>/<asset>`.
 - Downloads `lorvik_<os>_<arch>.tar.gz` and `checksums.txt` with `curl`. Without `curl`, `wget` is used with redirects off: it works for a plain-http localhost source and for an https source that does not redirect, and stops with a message to install `curl` otherwise (GitHub redirects), because `wget` cannot refuse a redirect from https to http.
 - Verifies the archive's sha256 against `checksums.txt` using `sha256sum` or `shasum -a 256`. A missing entry, a missing hash tool or a mismatch aborts before anything is installed.
-- Extracts only `lorvik` and moves it into `${LORVIK_INSTALL_DIR:-$HOME/.local/bin}` (created if missing; replaced via a temp name in the same directory, so an upgrade never leaves a half-written binary).
-- Prints the result of `lorvik version` and, when the directory is not on `PATH`, says so on stderr with the line to add.
+- Extracts each requested binary (`lorvik`, `lorvikd`) and moves it into `${LORVIK_INSTALL_DIR:-$HOME/.local/bin}` (created if missing; replaced via a temp name in the same directory, so an upgrade never leaves a half-written binary).
+- Prints the result of `<binary> version` and, when the directory is not on `PATH`, says so on stderr with the line to add.
 - `LORVIK_DOWNLOAD_BASE` replaces the GitHub URL prefix with a directory, a `file://` URL or an https prefix holding the archive and `checksums.txt`. Plain http is accepted for `localhost`, `127.0.0.1` and `[::1]` only, and is never sent through a proxy (a URL with a user part is refused), so a snapshot's `dist/` can be served on the same machine. An https download may not be redirected to http, and a localhost http download may not be redirected at all. It exists to test against a snapshot's `dist/`.
 
 ### 2.3 The server image
@@ -69,6 +71,8 @@ Configuration is by environment variable, read by `internal/config` (prefix `LOR
 Liveness: `GET /api/v1/healthz` answers 200 with `{"status","version","database"}`. `/healthz` without the prefix is served by the dashboard fallback and always answers 200, so it is not a health check.
 
 ### 2.4 Migrations
+
+`lorvikd demo [--addr <host:port>] [--db <path>]` starts a self-contained showcase workspace (`Acme Cloud` / `Signal Engine`, login `demo` / `demo-password`) backed by a temporary SQLite file deleted on exit (or persisted when `--db` is set), with auto-migration and sample stories, verify gates, Git metadata, Review Deck pages, and Pulse data.
 
 `lorvikd serve` does not migrate unless `LORVIK_AUTO_MIGRATE=true`. The default start is two steps against the same database:
 

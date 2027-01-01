@@ -6,7 +6,7 @@ For the v0.2+ product roadmap (visual-first pages, lean MCP and live session wak
 
 ## 1. What Lorvik is
 
-A task tracker that AI agents and humans share. Agents pull work, claim it, finish it, create new work they discover, ask humans questions on the board, record decisions, and leave comments for whoever picks up next. Humans see all of it in a dashboard and answer questions from a queue. Access for agents is a CLI plus a SKILL.md. No MCP.
+A task tracker that AI agents and humans share. Agents pull work, claim it, finish it, create new work they discover, ask humans questions on the board, record decisions, and leave comments for whoever picks up next. Humans see all of it in a dashboard and answer questions from a queue. Access for agents started as a CLI plus a `SKILL.md`; the later v0.2+ roadmap added a lean 5-tool `lorvik mcp` stdio server (see [roadmap.md](roadmap.md)).
 
 Four nouns: cards, decisions, notes, events. Actors (users and agents) on everything.
 
@@ -24,7 +24,7 @@ Design principles:
 | Language | Go for CLI and server | Research in `docs/research/`. Conventions in `AGENTS.md` |
 | Frontend | Vue 3, TypeScript, Tailwind CSS v4 | Fixed by owner |
 | Repo and module path | `github.com/bonfirecraft/lorvik` | Moved from the personal account to the bonfirecraft org on 2026-11-09; the org release workflow needs the module path in GitHub's case |
-| Agent access | CLI plus SKILL.md only | No MCP. Owner's call |
+| Agent access | CLI plus SKILL.md (initial plan) | Lean 5-tool `lorvik mcp` added later; see [roadmap.md](roadmap.md) |
 | Data | Shared server with SQLite or PostgreSQL | Multi-machine is the norm |
 | Multi-tenancy | In use from day one: org, project, card. A server holds any number of orgs and any signed-in person may create one | Owner's direction 2026-11-12 (#349, #350) |
 | Auth in v1 | API tokens for agents and CLI, GitHub OAuth for the dashboard | Owner's call |

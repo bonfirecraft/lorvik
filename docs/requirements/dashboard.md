@@ -222,7 +222,7 @@ None.
 
 ## 7. Why it is this way
 
-- Two scope choices, not three. A separate Global option let the header say one project while the list showed another. Rejected: a Global entry in each page's scope select. Decided in chat on 2026-10-31 after a Codex brainstorm (`tmp/local/ux-brainstorm-codex-2026-10-31.md`, not in git).
+- Two scope choices, not three. A separate Global option let the header say one project while the list showed another. Rejected: a Global entry in each page's scope select. Decided in chat on 2026-10-31.
 - The switcher keeps the section. Sending every switch to the board made Decisions, Stories and Notes feel like detours. Rejected: switcher always opens the board.
 - The Access page describes effective access instead of listing grants, because a grant on the global project is accepted by the server and does nothing, so a badge for it promised access the agent did not have.
 

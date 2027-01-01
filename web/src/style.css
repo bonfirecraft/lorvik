@@ -378,15 +378,15 @@
 
   /* Header navigation */
   .nav-link {
-    @apply inline-flex h-9 items-center px-3 text-md font-medium whitespace-nowrap text-muted;
+    @apply inline-flex h-8 items-center px-2.5 text-sm font-medium whitespace-nowrap text-muted;
     border-radius: var(--radius-control);
   }
   .app-header .field,
   .app-header .btn {
-    @apply h-9 text-base;
+    @apply h-8 text-sm;
   }
   .app-header .btn-icon {
-    @apply w-9;
+    @apply w-8;
   }
   .nav-link:hover {
     color: var(--color-fg);

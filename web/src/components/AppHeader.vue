@@ -56,13 +56,13 @@ function switchTo(e: Event): void {
 
 <template>
   <header class="app-header border-b-2 border-fg bg-canvas">
-    <div class="mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 min-[75rem]:flex-nowrap">
+    <div class="mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 min-[75rem]:flex-nowrap">
       <router-link to="/" class="shrink-0 text-xl font-semibold no-underline" aria-label="Lorvik, home">Lorvik</router-link>
-      <select class="field w-32 min-[40rem]:w-44" :value="slug" aria-label="Project" @change="switchTo">
+      <select class="field w-32 min-[40rem]:w-40" :value="slug" aria-label="Project" @change="switchTo">
         <option value="" disabled>Select project</option>
         <option v-for="p in projects.list" :key="p.slug" :value="p.slug">{{ p.name }}</option>
       </select>
-      <nav class="order-last -mx-4 w-[calc(100%+2rem)] overflow-x-auto px-4 min-[75rem]:order-none min-[75rem]:mx-0 min-[75rem]:w-auto min-[75rem]:px-0" aria-label="Main">
+      <nav class="order-last -mx-4 w-[calc(100%+2rem)] overflow-x-auto px-4 [scrollbar-width:none] min-[75rem]:order-none min-[75rem]:mx-0 min-[75rem]:w-auto min-[75rem]:px-0" aria-label="Main">
         <div class="flex gap-0.5">
           <router-link v-for="i in items" :key="i.label" class="nav-link" :to="i.to" :aria-current="current(i)">{{
             i.label
@@ -70,9 +70,9 @@ function switchTo(e: Event): void {
           <button type="button" class="nav-link cursor-pointer min-[75rem]:hidden" @click="clearSession()">Sign out</button>
         </div>
       </nav>
-      <div class="ml-auto flex shrink-0 items-center gap-2">
-        <button type="button" class="btn btn-quiet" @click="overlays.palette = true">
-          <IconSearch />Search<kbd class="kbd hidden min-[85rem]:inline-flex">{{ keyLabel('mod+k') }}</kbd>
+      <div class="ml-auto flex shrink-0 items-center gap-1.5">
+        <button type="button" class="btn btn-quiet px-2.5" @click="overlays.palette = true">
+          <IconSearch />Search<kbd class="kbd hidden min-[92rem]:inline-flex">{{ keyLabel('mod+k') }}</kbd>
         </button>
         <button
           type="button"
@@ -85,7 +85,7 @@ function switchTo(e: Event): void {
           <IconKeyboard />
         </button>
         <router-link
-          class="btn btn-quiet"
+          class="btn btn-quiet px-2.5"
           :to="{ name: 'inbox' }"
           :aria-current="route.name === 'inbox' ? 'page' : undefined"
           :aria-label="unread.count ? `Inbox, ${unreadLabel(unread.count)} unread` : 'Inbox'"
@@ -93,7 +93,7 @@ function switchTo(e: Event): void {
           <IconInbox />Inbox
           <span v-if="unread.count" class="badge badge-count">{{ unreadLabel(unread.count) }}</span>
         </router-link>
-        <span v-if="auth.me" class="hidden pl-2 text-base text-muted min-[85rem]:inline">{{ actorName(auth.me.actor) }}</span>
+        <span v-if="auth.me" class="hidden pl-1 text-sm text-muted min-[92rem]:inline">{{ actorName(auth.me.actor) }}</span>
         <button type="button" class="btn btn-quiet btn-icon hidden min-[75rem]:inline-flex" aria-label="Sign out" title="Sign out" @click="clearSession()">
           <IconLogOut />
         </button>

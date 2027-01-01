@@ -12,10 +12,10 @@ Status: implemented on branch `visual-first-and-roadmap`, 2026-12-25. This docum
 
 ## Story 1: Visual-First Pages & Auto-Organized Text UI
 
-Status: in progress on branch `visual-first-and-roadmap`.
+Status: implemented on branch `visual-first-and-roadmap`.
 
 - **CLI `--page-file` parity**: Add `--page-file` to `lorvik decide` and `lorvik decisions edit` so stories, tasks, questions, decisions, and notes all attach visual HTML pages in one command.
-- **Injected Lorvik Visual Kit**: Pre-inject `<style id="lorvik-ui">` inside the sandboxed page `srcdoc` frame (`web/src/lib/pageFrame.ts`) providing Wayfind light/dark tokens and semantic classes (`.lvk-lead`, `.lvk-options`, `.lvk-option.recommended`, `.lvk-kpis`, `.lvk-flow`, `.lvk-callout`, `.lvk-pick`, `<details>`) with `<html data-lorvik-ui="bare">` opt-out and `bg-panel` iframe background.
+- **Injected Lorvik Visual Kit**: Pre-inject `<style id="lorvik-ui">` inside the sandboxed page `srcdoc` frame (`web/src/lib/pageFrame.ts`) providing Wayfind light/dark tokens and semantic classes (`.lvk-lead`, `.lvk-options`, `.lvk-option.recommended`, `.lvk-kpis`, `.lvk-flow`, `.lvk-callout`, `.lvk-pick`, `<details>`) with `<html data-lorvik-ui="bare">` opt-out and `bg-canvas` iframe background.
 - **Interactive choice staging**: Clicking `[data-lorvik-choice]` inside a sandboxed question page posts `{ lorvikPickChoice }` to the dashboard, staging and highlighting the matched choice in `AnswerForm` for human confirmation without ever auto-submitting.
 - **Auto-organized plain Markdown & comments**: Upgrade `renderMarkdown` (`web/src/lib/visualMarkdown.ts`) to render GitHub-style callout alerts (`[!NOTE]`..`[!CAUTION]`), side-by-side Question option grids with `Good:`/`Bad:` badges and `Recommendation:` highlight, Decision section cards (`## Context`, `## Decision`, `## Consequences`), and `Done:`/`Checks:`/`Left:`/`Gotcha:` status pills—plus progressive collapse of long older comments in `CardComments.vue`.
 - **Visual-first skill default**: Update `skills/lorvik/` so stories, questions, decisions, and design/architecture notes include a visual HTML page by default.

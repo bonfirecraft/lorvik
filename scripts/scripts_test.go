@@ -336,3 +336,137 @@ func TestInstallWithoutCurl(t *testing.T) {
 		}
 	})
 }
+
+func makeBinaryArchive(t *testing.T, name string) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	gz := gzip.NewWriter(&buf)
+	tw := tar.NewWriter(gz)
+	body := "#!/bin/sh\necho " + name + " test\n"
+	if err := tw.WriteHeader(&tar.Header{Name: name, Mode: 0o755, Size: int64(len(body))}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tw.Write([]byte(body)); err != nil {
+		t.Fatal(err)
+	}
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := gz.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func TestInstallServerFlags(t *testing.T) {
+	t.Parallel()
+	needTool(t, "curl")
+	arch := map[string]string{"amd64": "amd64", "arm64": "arm64"}[runtime.GOARCH]
+	cliAsset := "lorvik_" + runtime.GOOS + "_" + arch + ".tar.gz"
+	srvAsset := "lorvikd_0.1.0_" + runtime.GOOS + "_" + arch + ".tar.gz"
+	cliArchive := makeBinaryArchive(t, "lorvik")
+	srvArchive := makeBinaryArchive(t, "lorvikd")
+
+	newServer := func(manifest string) *httptest.Server {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch strings.TrimPrefix(r.URL.Path, "/") {
+			case cliAsset:
+				_, _ = w.Write(cliArchive)
+			case srvAsset:
+				_, _ = w.Write(srvArchive)
+			case "checksums.txt":
+				_, _ = w.Write([]byte(manifest))
+			default:
+				http.NotFound(w, r)
+			}
+		}))
+		t.Cleanup(srv.Close)
+		return srv
+	}
+
+	both := newServer(sum(string(cliArchive)) + "  " + cliAsset + "\n" + sum(string(srvArchive)) + "  " + srvAsset + "\n")
+	missingSrv := newServer(sum(string(cliArchive)) + "  " + cliAsset + "\n")
+	dupSrv := newServer(
+		sum(string(cliArchive)) + "  " + cliAsset + "\n" +
+			sum(string(srvArchive)) + "  " + srvAsset + "\n" +
+			sum(string(srvArchive)) + "  " + strings.Replace(srvAsset, "0.1.0", "0.1.1", 1) + "\n",
+	)
+
+	runWithArgs := func(t *testing.T, base string, args []string, extraEnv ...string) (string, string, error) {
+		t.Helper()
+		dir := t.TempDir()
+		cmd := exec.Command("sh", append([]string{"../install.sh"}, args...)...)
+		cmd.Env = append(os.Environ(), append([]string{"LORVIK_DOWNLOAD_BASE=" + base, "LORVIK_INSTALL_DIR=" + dir, "HOME=" + dir}, extraEnv...)...)
+		out, err := cmd.CombinedOutput()
+		return dir, string(out), err
+	}
+
+	t.Run("--all installs both binaries", func(t *testing.T) {
+		t.Parallel()
+		dir, out, err := runWithArgs(t, both.URL, []string{"--all"})
+		if err != nil {
+			t.Fatalf("--all failed: %v\n%s", err, out)
+		}
+		for _, bin := range []string{"lorvik", "lorvikd"} {
+			if _, serr := os.Stat(filepath.Join(dir, bin)); serr != nil {
+				t.Errorf("expected %s to be installed: %v", bin, serr)
+			}
+		}
+	})
+	t.Run("--server installs only lorvikd", func(t *testing.T) {
+		t.Parallel()
+		dir, out, err := runWithArgs(t, both.URL, []string{"--server"})
+		if err != nil {
+			t.Fatalf("--server failed: %v\n%s", err, out)
+		}
+		if _, serr := os.Stat(filepath.Join(dir, "lorvikd")); serr != nil {
+			t.Errorf("expected lorvikd to be installed: %v", serr)
+		}
+		if _, cerr := os.Stat(filepath.Join(dir, "lorvik")); cerr == nil {
+			t.Errorf("expected lorvik NOT to be installed with --server")
+		}
+	})
+	t.Run("LORVIK_INSTALL_SERVER=1 installs both binaries", func(t *testing.T) {
+		t.Parallel()
+		dir, out, err := runWithArgs(t, both.URL, nil, "LORVIK_INSTALL_SERVER=1")
+		if err != nil {
+			t.Fatalf("env install failed: %v\n%s", err, out)
+		}
+		for _, bin := range []string{"lorvik", "lorvikd"} {
+			if _, serr := os.Stat(filepath.Join(dir, bin)); serr != nil {
+				t.Errorf("expected %s to be installed: %v", bin, serr)
+			}
+		}
+	})
+	t.Run("missing server archive fails cleanly", func(t *testing.T) {
+		t.Parallel()
+		_, out, err := runWithArgs(t, missingSrv.URL, []string{"--server"})
+		if err == nil || !strings.Contains(out, "no lorvikd_") {
+			t.Errorf("want missing server refusal, got err=%v\n%s", err, out)
+		}
+	})
+	t.Run("duplicate server archives fail cleanly", func(t *testing.T) {
+		t.Parallel()
+		_, out, err := runWithArgs(t, dupSrv.URL, []string{"--server"})
+		if err == nil || !strings.Contains(out, "multiple lorvikd_") {
+			t.Errorf("want duplicate server refusal, got err=%v\n%s", err, out)
+		}
+	})
+	t.Run("--all refuses broken server manifest before installing lorvik", func(t *testing.T) {
+		t.Parallel()
+		dir, out, err := runWithArgs(t, missingSrv.URL, []string{"--all"})
+		if err == nil || !strings.Contains(out, "no lorvikd_") {
+			t.Errorf("want missing server refusal, got err=%v\n%s", err, out)
+		}
+		if _, cerr := os.Stat(filepath.Join(dir, "lorvik")); cerr == nil {
+			t.Errorf("expected lorvik NOT to be left installed when --all fails manifest validation")
+		}
+	})
+	t.Run("invalid LORVIK_INSTALL_SERVER fails cleanly", func(t *testing.T) {
+		t.Parallel()
+		_, out, err := runWithArgs(t, both.URL, nil, "LORVIK_INSTALL_SERVER=true")
+		if err == nil || !strings.Contains(out, "invalid LORVIK_INSTALL_SERVER") {
+			t.Errorf("want invalid env refusal, got err=%v\n%s", err, out)
+		}
+	})
+}
